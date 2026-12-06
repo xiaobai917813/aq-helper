@@ -44,3 +44,14 @@ assets/items/
 assets/market/
 assets/_cdn_cache/
 assets/shop_cache/
+
+# ---------- 抓官网时顺手存下来的中间件：别人的前端代码，别往外发 ----------
+assets/_aqtwwx*.html
+assets/_aqtwwx*.js
+assets/_itemlist_dom.html
+assets/_ItemListView-*.js
+assets/_items-*.js
+
+# ---------- 能重新生成的报告 / 原图备份 ----------
+assets/craft/制造台配方总表.html
+assets/craft/icons_bak_big/

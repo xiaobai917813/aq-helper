@@ -1,0 +1,6 @@
+# GitHub 的语言统计是按「代码行」猜的，会把从官网抄下来的数据文件当成 JS，
+# 一统计就成了「这仓库 60% 是前端」。标记成 vendored 就不计入。
+assets/craft/recipes_raw.js linguist-vendored
+
+# 生成的图鉴原始数据同样不计
+assets/itemdb/items_raw.json linguist-vendored
