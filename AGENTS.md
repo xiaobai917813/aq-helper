@@ -42,6 +42,9 @@
 - ★★ 版本与自动更新（2026-12-06 晚）：APP_VERSION="1.0.0" 在 aq_app.py 顶部，★ 每次发版必须 +1；settings 增 update_url/update_auto_check/update_last_check/update_skip_version；启动 after(4000) 拉 version.json（{"version","url","notes","min_version"}），静默失败；下载校验 ≥10MB+MZ 头；替换靠 updates\_apply_update.bat（★ 必须 GBK 写，cmd 按 936 解；★ 不能出现 %date% 之类会撞 Python % 格式化的字面量），move 旧 exe→.new + copy 新的 + 失败回滚；发版流程见 docs\更新说明.md；验收 tools\test_update.py（40 项，_inline=True 才不炸 mainloop）。
 - ★★ 两个通用坑：① _reuse_child(key) 返回 True/False 不是窗口对象，写 `if win is not None: return` 会导致窗口永远建不出来（mock 掉整个 UI 方法的测试查不出来）；② 色板键是 C_HEAD_TXT（不是 C_HEAD_TEXT）、没有 C_INPUT_BG（输入框底色用 C_CARD_ALT）；③ 彩色 emoji（🎁⏰📦）在 tkinter Text/Label 里是方框，只用 ✅❌⚙⚠。
 - ★ save_settings() 不写 theme_id（主题只由 _save_theme_setting 写）：一个字段两个写入者会让「遍历主题的测试」把临时值固化进用户配置（2026-12-06 连踩两次）。
+- ★★ 开源（2026-12-06）：仓库 https://github.com/xiaobai917813/aq-helper（Public，owner 显示名 `From scratch`），分支 main，Release v1.0.0 附件 `aq-helper.exe`；`.gitignore` 排 config/aq_cookie*、settings.json、backup、logs、updates、app/build、app/dist、__pycache__、tools/unpack_wxapkg.py + tools/aq_app_extracted（逆向产物不外发，用户明确只要源码）、assets/item_images|items|market|_cdn_cache|shop_cache；README 里图片引用 docs/*.png 会随仓库一起公开。
+- ★★ 国内网络下载（2026-12-06 实测）：GitHub 的 release 直链和 raw 直链，**小文件能下**（version.json 328 字节 / 1.4s），但 **34.5MB 的 exe 稳定卡死** —— 不是随机波动，是连接建立后不吐数据、撑满 30s socket 超时；`curl.exe` 直接 SSL exit 35。解法：`version.json` 的 url 挂 `https://gh-proxy.com/` 前缀（实测 34.56MB / 37.2s / 950KB/s / sha256 一致）；同刻 ghproxy.net、ghfast.top、github.moeyy.xyz、ghproxy.cc 全挂。程序端 `_download_update` 已加 `Range: bytes=0-` + 失败重试 2 次（歇 1.5s、清半截文件），验收见 test_update.py 的「首次连接被截断 → 自动重试」。
+- ★ 仓库里另有 `release/aq-helper.exe`（与 Release 附件同一文件，36,238,427 字节 / sha256 48ffa560…），是 raw 直链的备份路径；代价是仓库多 34.5MB，clone 慢。
 <!-- ALWAYS-REMEMBER:END -->
 
 

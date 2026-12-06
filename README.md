@@ -39,7 +39,7 @@
 
 ## 快速开始（用打包好的 exe）
 
-1. 到 [Releases](../../releases) 下载最新的 `暗区小助手.exe`，放到**任意目录**（需要可写，程序会建 `config\` / `logs\`）
+1. 到 [Releases](../../releases) 下载最新的 `aq-helper.exe`（就是本程序，文件名用英文是为了直链好解析），放到**任意目录**（需要可写，程序会建 `config\` / `logs\`）
 2. 双击打开 → 点「🔗 绑定教程」，按 6 步抓一次 Cookie
 3. 点「▶ 一键全自动」
 
@@ -78,7 +78,7 @@ python -m PyInstaller 暗区小助手.spec --noconfirm
 ```json
 {
   "version": "1.0.1",
-  "url": "https://…/暗区小助手.exe",
+  "url": "https://gh-proxy.com/https://github.com/<user>/<repo>/releases/download/v1.0.1/aq-helper.exe",
   "notes": "1. 改了啥\n2. 修了啥",
   "min_version": ""
 }
@@ -87,6 +87,11 @@ python -m PyInstaller 暗区小助手.spec --noconfirm
 填在「⚙ 设置 → 版本与更新 → 更新地址」。完整说明见 [docs/更新说明.md](docs/更新说明.md)。
 
 发版三件事：改 `app/aq_app.py` 顶部的 `APP_VERSION` → 打包 → 改 `version.json`。
+
+> ★ **国内网络注意**：GitHub 的 release 直链和 raw 直链下**小文件**（`version.json` 几百字节）
+> 没问题，但下 **30MB 以上的 exe 会被卡住不断超时**。所以本项目的 `url` 走
+> `gh-proxy.com` 这个加速前缀——实测 34.5 MB / 37 秒，且 sha256 与原始文件一致。
+> 哪天代理挂了，只改 `version.json` 里的 `url` 一行即可，程序不用动。
 
 ---
 
