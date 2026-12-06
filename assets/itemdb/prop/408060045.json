@@ -1,0 +1,10 @@
+{
+ "id": "408060045",
+ "name": "一袋种子",
+ "short": "一袋种子",
+ "desc": "一袋作物种子，经由塑料袋进行密封保存。",
+ "weight": "",
+ "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408060045/default.png",
+ "kind": "dick_sundries",
+ "iId": "142"
+}

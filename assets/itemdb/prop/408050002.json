@@ -1,0 +1,10 @@
+{
+ "id": "408050002",
+ "name": "卷尺",
+ "short": "卷尺",
+ "desc": "用来测量长度的工具。",
+ "weight": "",
+ "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408050002/default.png",
+ "kind": "dick_sundries",
+ "iId": "72"
+}

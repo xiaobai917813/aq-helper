@@ -1,0 +1,10 @@
+{
+ "id": "201040104",
+ "name": "卡宾轻型枪托",
+ "short": "卡宾轻型托",
+ "desc": "为AR15、M16设计的可替换卡宾型枪托，拥有黑色和灰土色两个款式。\n",
+ "weight": "0.35",
+ "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/201040104/default.png",
+ "kind": "dick_prop",
+ "iId": "950"
+}

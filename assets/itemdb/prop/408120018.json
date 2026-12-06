@@ -1,0 +1,10 @@
+{
+ "id": "408120018",
+ "name": "水手哨",
+ "short": "水手哨",
+ "desc": "一种海军使用的哨子，由水手长吹响，通过吹出不同的音调在军舰上传达不同的命令。如今被海军巡逻队队长使用，用来呼唤巡逻队迅速到达战场。",
+ "weight": "",
+ "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408120018/default.png",
+ "kind": "dick_sundries",
+ "iId": "251"
+}

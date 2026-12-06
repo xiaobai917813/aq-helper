@@ -1,0 +1,10 @@
+{
+ "id": "801050101",
+ "name": "RPK16",
+ "short": "RPK16",
+ "desc": "格勒工业设计制造的现代化轻机枪，具有火力强、精度高、后坐低等特点，使用5.45×39毫米口径子弹，其威力不容小觑。",
+ "weight": "4",
+ "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/801050101/default.png",
+ "kind": "dick_prop",
+ "iId": "356"
+}

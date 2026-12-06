@@ -1,0 +1,10 @@
+{
+ "id": "301020018",
+ "name": "牛皮背包",
+ "short": "牛皮背包",
+ "desc": "一款朴实无华的老式牛皮背包，具有强烈的时代气息。虽然稍显陈旧，但是不影响使用。",
+ "weight": "2",
+ "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/301020018/default.png",
+ "kind": "dick_prop",
+ "iId": "45"
+}

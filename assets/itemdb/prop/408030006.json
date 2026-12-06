@@ -1,0 +1,10 @@
+{
+ "id": "408030006",
+ "name": "CPU风扇",
+ "short": "CPU风扇",
+ "desc": "专门用于CPU降温的风扇。",
+ "weight": "",
+ "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408030006/default.png",
+ "kind": "dick_sundries",
+ "iId": "44"
+}

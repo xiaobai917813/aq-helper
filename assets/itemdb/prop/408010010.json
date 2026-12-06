@@ -1,0 +1,10 @@
+{
+ "id": "408010010",
+ "name": "绿色火药",
+ "short": "绿色火药",
+ "desc": "在燃烧过程中释放大量能量的特殊火药，非专业人士请勿接触。",
+ "weight": "",
+ "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408010010/default.png",
+ "kind": "dick_sundries",
+ "iId": "10"
+}

@@ -1,0 +1,10 @@
+{
+ "id": "301020006",
+ "name": "XA4战术背包",
+ "short": "XA4战术包",
+ "desc": "零界点装备公司生产的XA系列军用战术背囊，模块化储存空间提供了大量容纳空间。",
+ "weight": "1",
+ "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/301020006/default.png",
+ "kind": "dick_prop",
+ "iId": "51"
+}

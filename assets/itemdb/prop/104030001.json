@@ -1,0 +1,10 @@
+{
+ "id": "104030001",
+ "name": "Z3震撼弹",
+ "short": "震撼弹",
+ "desc": "使用强光与噪声来有效瘫痪目标的战术武器。",
+ "weight": "1",
+ "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/104030001/default.png",
+ "kind": "dick_prop",
+ "iId": "107"
+}

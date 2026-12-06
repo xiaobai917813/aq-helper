@@ -1,0 +1,10 @@
+{
+ "id": "408030011",
+ "name": "手写板",
+ "short": "手写板",
+ "desc": "连接计算机的手写绘图输入设备，部分附带键盘模块。",
+ "weight": "",
+ "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408030011/default.png",
+ "kind": "dick_sundries",
+ "iId": "49"
+}

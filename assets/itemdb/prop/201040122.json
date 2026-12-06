@@ -1,0 +1,10 @@
+{
+ "id": "201040122",
+ "name": "FAL托芯转接器",
+ "short": "FAL转接器",
+ "desc": "可供FAL安装枪托托芯的专用转接器，由FA公司生产。",
+ "weight": "0",
+ "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/201040122/default.png",
+ "kind": "dick_prop",
+ "iId": "186"
+}

@@ -1,0 +1,234 @@
+{
+ "104030001": {
+  "name": "Z3震撼弹",
+  "short": "震撼弹",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/104030001/default.png",
+  "desc": "使用强光与噪声来有效瘫痪目标的战术武器。",
+  "weight": "1"
+ },
+ "104040001": {
+  "name": "M84闪光弹",
+  "short": "闪光弹",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/104040001/default.png",
+  "desc": "能够制造一片大范围强光，直视它爆炸的人在没有防护的情况下会短时间失明。",
+  "weight": "1"
+ },
+ "201060327": {
+  "name": "AUG专用上导轨",
+  "short": "AUG导轨",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/201060327/default.png",
+  "desc": "赫尔卡产AUG专用上导轨，可安装瞄具。",
+  "weight": "0.07"
+ },
+ "201080097": {
+  "name": "G3延展模块锁护木",
+  "short": "G3延展护",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/201080097/default.png",
+  "desc": "G3突击步枪专用延展模块锁护木",
+  "weight": "0.37"
+ },
+ "201080105": {
+  "name": "MCX战术护木",
+  "short": "MCX战术护",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/201080105/default.png",
+  "desc": "MCX专用战术护木。",
+  "weight": "0.39"
+ },
+ "201100059": {
+  "name": "T88导轨上机匣",
+  "short": "T88导轨匣",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/201100059/default.png",
+  "desc": "T88专用导轨上机匣。",
+  "weight": "0.25"
+ },
+ "201110051": {
+  "name": "Vector45卡宾枪管",
+  "short": "Vector45卡宾枪管",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/201110051/default.png",
+  "desc": "Vector45适用的16英寸零界点产微型冲锋枪卡宾枪管。\n",
+  "weight": "0.5"
+ },
+ "301020013": {
+  "name": "查普曼军用背包",
+  "short": "查普曼军用",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/301020013/default.png",
+  "desc": "查普曼装备公司生产的军用多功能背包，野战单位专用。",
+  "weight": "1"
+ },
+ "301050001": {
+  "name": "DK6安保防弹面罩",
+  "short": "DK6安保",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/301050001/default.png",
+  "desc": "926装备公司生产的通用型防弹面罩，适用于大部分采用了通用战术接口的安保和军用防弹头盔。防护等级进一步提升的同时保持了足够的轻便和可视度。",
+  "weight": "1"
+ },
+ "301060003": {
+  "name": "SEK堡垒防弹衣",
+  "short": "SEK堡垒",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/301060003/default.png",
+  "desc": "FA公司生产的军用战术防弹背心，采用了标准化设计和模块防弹插板。可以自由调节尺码，使用方便快捷。",
+  "weight": "6"
+ },
+ "401030204": {
+  "name": "STO战地手术套装",
+  "short": "STO手术包",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/401030204/default.png",
+  "desc": "康兰医药生产的战地手术套装，携带不便，多用于正规战地医院，能够全面修复较大的创口。若正确操作可以多次使用。可回复大量健康值，完全保留健康值上限。",
+  "weight": "1"
+ },
+ "408010003": {
+  "name": "金属火机",
+  "short": "金属火机",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408010003/default.png",
+  "desc": "野营探险最可靠的伙伴之一，野外生存者的必备帮手。",
+  "weight": ""
+ },
+ "408020007": {
+  "name": "有机玻璃",
+  "short": "有机玻璃",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408020007/default.png",
+  "desc": "一种高分子透明材料，俗称亚克力，具有较好的透明性、化学稳定性、力学性能和耐性。",
+  "weight": ""
+ },
+ "408020014": {
+  "name": "电缆",
+  "short": "电缆",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408020014/default.png",
+  "desc": "增强型电缆，专门用于对强度有极高要求的系统。",
+  "weight": ""
+ },
+ "408020017": {
+  "name": "一袋水泥",
+  "short": "一袋水泥",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408020017/default.png",
+  "desc": "由本地公司生产的一袋建筑用水泥。",
+  "weight": ""
+ },
+ "408030003": {
+  "name": "电源线",
+  "short": "电源线",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408030003/default.png",
+  "desc": "给电脑供电的电源线。",
+  "weight": ""
+ },
+ "408030009": {
+  "name": "PSU电源",
+  "short": "PSU电源",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408030009/default.png",
+  "desc": "电脑的供电单元，是一种电能转换类的电源。",
+  "weight": ""
+ },
+ "408050023": {
+  "name": "高能手电筒",
+  "short": "高能手电筒",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408050023/default.png",
+  "desc": "能照亮黑暗的角落，也能照亮寂静的长夜。",
+  "weight": ""
+ },
+ "408050035": {
+  "name": "开罐器",
+  "short": "开罐器",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408050035/default.png",
+  "desc": "一个握力式开罐器，金属光泽暗淡，并有部分锈蚀的痕迹，刀口处残留有无法辨认的食物残渣。",
+  "weight": ""
+ },
+ "408060009": {
+  "name": "咖啡罐",
+  "short": "咖啡罐",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408060009/default.png",
+  "desc": "密封良好的咖啡罐，看起来还可以保存很久。",
+  "weight": ""
+ },
+ "408060021": {
+  "name": "相框",
+  "short": "相框",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408060021/default.png",
+  "desc": "老旧的木制相框，也许曾经保存过珍贵的回忆。",
+  "weight": ""
+ },
+ "408060051": {
+  "name": "铁勺",
+  "short": "铁勺",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408060051/default.png",
+  "desc": "一个稍有折弯的铁勺，勺心处有着大量规律的划痕，似乎有人曾将其当做铁锹使用。",
+  "weight": ""
+ },
+ "408080002": {
+  "name": "纪念硬币",
+  "short": "纪念硬币",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408080002/default.png",
+  "desc": "有价值的纪念硬币，可能是赝品。",
+  "weight": ""
+ },
+ "408080020": {
+  "name": "怀表",
+  "short": "怀表",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408080020/default.png",
+  "desc": "工艺复杂的链式怀表，后盖纹饰精美。",
+  "weight": ""
+ },
+ "408090001": {
+  "name": "文件",
+  "short": "文件",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408090001/default.png",
+  "desc": "看上去像是已经废弃了的文件。",
+  "weight": ""
+ },
+ "408120003": {
+  "name": "伞绳",
+  "short": "伞绳",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408120003/default.png",
+  "desc": "降落伞伞绳，极其坚固可靠。",
+  "weight": ""
+ },
+ "408120005": {
+  "name": "军用水壶",
+  "short": "军用水壶",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408120005/default.png",
+  "desc": "铝材质的军用水壶，便于携带干净用水。",
+  "weight": ""
+ },
+ "498070001": {
+  "name": "手持式分析仪",
+  "short": "手持式分析仪",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/498070001/default.png",
+  "desc": "一款医用手持式分析仪，可以通过探针精确取样后反馈对应参数。",
+  "weight": ""
+ },
+ "801030601": {
+  "name": "T88射手步枪",
+  "short": "T88",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/801030601/default.png",
+  "desc": "T88射手步枪采用无托结构，因此缩短了全枪长度，改善了机动性，同时直枪托也有利于提高射击精度，使用5.8x42毫米子弹。",
+  "weight": "3.86"
+ }
+}

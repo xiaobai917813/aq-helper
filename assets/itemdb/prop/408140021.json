@@ -1,0 +1,10 @@
+{
+ "id": "408140021",
+ "name": "数据链接线",
+ "short": "数据链接线",
+ "desc": "一根普通的数据连接线，用于电脑资料的传输与转移。",
+ "weight": "",
+ "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408140021/default.png",
+ "kind": "dick_sundries",
+ "iId": "283"
+}

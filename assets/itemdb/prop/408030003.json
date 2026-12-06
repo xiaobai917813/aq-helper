@@ -1,0 +1,10 @@
+{
+ "id": "408030003",
+ "name": "电源线",
+ "short": "电源线",
+ "desc": "给电脑供电的电源线。",
+ "weight": "",
+ "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408030003/default.png",
+ "kind": "dick_sundries",
+ "iId": "41"
+}

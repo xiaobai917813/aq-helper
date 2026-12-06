@@ -1,0 +1,10 @@
+{
+ "id": "301050011",
+ "name": "SH65军用面罩B型",
+ "short": "SH65面罩B",
+ "desc": "同SH65军用头盔搭配使用的一款防护面罩，将玻璃替换为复合材料后进一步提升了防护性能，但也影响了视野。",
+ "weight": "1",
+ "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/301050011/default.png",
+ "kind": "dick_prop",
+ "iId": "381"
+}

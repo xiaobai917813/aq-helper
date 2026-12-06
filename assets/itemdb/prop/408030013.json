@@ -1,0 +1,10 @@
+{
+ "id": "408030013",
+ "name": "固态硬盘",
+ "short": "固态硬盘",
+ "desc": "固态硬盘。用于存储数据，具有极强的读写性能。",
+ "weight": "",
+ "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408030013/default.png",
+ "kind": "dick_sundries",
+ "iId": "51"
+}

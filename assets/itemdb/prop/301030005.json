@@ -1,0 +1,10 @@
+{
+ "id": "301030005",
+ "name": "Z038战术耳机",
+ "short": "Z038耳机",
+ "desc": "国际装备公司出品的拾音战术耳机，采用更符合人机工学的结构设计，佩戴的舒适感有很大提升。更大功率的拾音麦克风提高了监听范围。",
+ "weight": "1",
+ "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/301030005/default.png",
+ "kind": "dick_prop",
+ "iId": "111"
+}

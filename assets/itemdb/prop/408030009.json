@@ -1,0 +1,10 @@
+{
+ "id": "408030009",
+ "name": "PSU电源",
+ "short": "PSU电源",
+ "desc": "电脑的供电单元，是一种电能转换类的电源。",
+ "weight": "",
+ "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408030009/default.png",
+ "kind": "dick_sundries",
+ "iId": "47"
+}

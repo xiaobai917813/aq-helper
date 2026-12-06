@@ -1,0 +1,10 @@
+{
+ "id": "202020002",
+ "name": "7.62×54毫米 7BT1子弹",
+ "short": "7.62×54 7BT1",
+ "desc": "7.62×54毫米7BT1子弹。",
+ "weight": "0",
+ "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/202020002/default.png",
+ "kind": "dick_prop",
+ "iId": "133"
+}

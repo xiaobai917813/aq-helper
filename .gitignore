@@ -1,0 +1,46 @@
+# ============================================================
+#  暗区突围无限小助手 —— 绝对不进仓库的东西
+#  规则：凡是「只在这台机器上有意义」或「别人的东西」，一律排除
+# ============================================================
+
+# ---------- 账号凭证（★ 公开等于把号送人） ----------
+config/aq_cookie*.json
+config/aq_cookie*.json.*
+config/_deleted/
+config/settings.json
+backup/
+
+# ---------- 运行产物 ----------
+logs/
+updates/
+*.log
+logs/_sched_*.xml
+
+# ---------- 打包产物 ----------
+app/build/
+app/dist/
+__pycache__/
+*.py[cod]
+*.spec.bak*
+
+# ---------- 临时截图（交付用的 docs\*.png 不在此列） ----------
+app/_shots/
+tools/shots/
+tools/_sim_removed/
+
+# ---------- 逆向产物：反编译出来的小程序代码，版权不属于本项目 ----------
+tools/aq_app.wxapkg
+tools/aq_app_extracted/
+tools/unpack_wxapkg.py
+
+# ---------- 随手备份 ----------
+*.bak-*
+*.bak
+
+# ---------- 第三方大图库：体积大，且素材版权归腾讯 ----------
+#   （assets\craft 里的图标保留，制造台要用；这里只排除纯图库）
+assets/item_images/
+assets/items/
+assets/market/
+assets/_cdn_cache/
+assets/shop_cache/

@@ -1,0 +1,10 @@
+{
+ "id": "408060044",
+ "name": "手持补光灯",
+ "short": "手持补光灯",
+ "desc": "手持型补光灯，在缺乏光照度的环境下进行灯光补偿。",
+ "weight": "",
+ "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408060044/default.png",
+ "kind": "dick_sundries",
+ "iId": "141"
+}

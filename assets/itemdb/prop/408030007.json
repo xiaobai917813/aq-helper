@@ -1,0 +1,10 @@
+{
+ "id": "408030007",
+ "name": "破损的屏幕",
+ "short": "破损的屏幕",
+ "desc": "表面破损的屏幕，其内部仍包含许多有用的微电子零件。",
+ "weight": "",
+ "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408030007/default.png",
+ "kind": "dick_sundries",
+ "iId": "45"
+}

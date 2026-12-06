@@ -1,0 +1,10 @@
+{
+ "id": "408060013",
+ "name": "水壶",
+ "short": "水壶",
+ "desc": "普通的金属水壶，外出的人经常用它携带干净的水。",
+ "weight": "",
+ "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408060013/default.png",
+ "kind": "dick_sundries",
+ "iId": "114"
+}

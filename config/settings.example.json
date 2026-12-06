@@ -1,0 +1,48 @@
+{
+  "auto_run_on_boot": false,
+  "autostart": false,
+  "saved_at": "2026-12-06 21:26:02",
+  "check_cookie_on_start": true,
+  "notify_when_done": false,
+  "run_steps": [
+    "签到",
+    "刷新商店",
+    "领取任务",
+    "活跃度奖励"
+  ],
+  "zoom_sensitivity": 0.01,
+  "theme_id": "custom",
+  "log_clean_last": "2026-12-06",
+  "custom_schemes": [
+    {
+      "accent": "#3fb950",
+      "bg": "#0d1117",
+      "head_bg": "#080d14",
+      "name": "夜间绿",
+      "saved_at": "2026-12-06 18:23:47"
+    },
+    {
+      "accent": "#e0568a",
+      "bg": "#fdf6f9",
+      "head_bg": "#2a1d25",
+      "name": "暖樱",
+      "saved_at": "2026-12-06 18:23:47"
+    }
+  ],
+  "custom_theme": {
+    "accent": "#e0568a",
+    "bg": "#fdf6f9",
+    "head_bg": "#2a1d25",
+    "name": "暖樱"
+  },
+  "log_clean_enabled": true,
+  "log_keep_days": 30,
+  "log_clean_every_days": 30,
+  "schedule_mode": "default",
+  "schedule_interval_min": 60,
+  "schedule_start": "08:00",
+  "schedule_end": "23:00",
+  "schedule_popup": false,
+  "update_url": "",
+  "update_auto_check": true
+}

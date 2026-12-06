@@ -1,0 +1,10 @@
+{
+ "id": "408060011",
+ "name": "胶水",
+ "short": "胶水",
+ "desc": "用于日常粘合物体，在低温环境下容易结成固体。",
+ "weight": "",
+ "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408060011/default.png",
+ "kind": "dick_sundries",
+ "iId": "112"
+}

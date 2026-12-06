@@ -1,0 +1,10 @@
+{
+ "id": "408080021",
+ "name": "邮票",
+ "short": "邮票",
+ "desc": "寄送邮件的凭证，也能作为收藏品。",
+ "weight": "",
+ "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408080021/default.png",
+ "kind": "dick_sundries",
+ "iId": "179"
+}

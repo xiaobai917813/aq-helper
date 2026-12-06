@@ -1,0 +1,10 @@
+{
+ "id": "801030601",
+ "name": "T88射手步枪",
+ "short": "T88",
+ "desc": "T88射手步枪采用无托结构，因此缩短了全枪长度，改善了机动性，同时直枪托也有利于提高射击精度，使用5.8x42毫米子弹。",
+ "weight": "3.86",
+ "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/801030601/default.png",
+ "kind": "dick_prop",
+ "iId": "964"
+}

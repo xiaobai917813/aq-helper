@@ -1,0 +1,10 @@
+{
+ "id": "408030004",
+ "name": "显卡",
+ "short": "显卡",
+ "desc": "民用的显卡，有了它，电脑便可以流畅地运行扫雷游戏。",
+ "weight": "",
+ "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408030004/default.png",
+ "kind": "dick_sundries",
+ "iId": "42"
+}

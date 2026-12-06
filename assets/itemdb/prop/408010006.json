@@ -1,0 +1,10 @@
+{
+ "id": "408010006",
+ "name": "油桶",
+ "short": "油桶",
+ "desc": "空的塑料油桶，可以用来装燃料。",
+ "weight": "",
+ "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408010006/default.png",
+ "kind": "dick_sundries",
+ "iId": "6"
+}

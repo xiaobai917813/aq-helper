@@ -1,0 +1,10 @@
+{
+ "id": "408070007",
+ "name": "药物雾化吸入器",
+ "short": "药物雾化吸入器",
+ "desc": "将药液雾化成微小颗粒，通过呼吸吸入的方式进入呼吸道，从而达到治疗目的。",
+ "weight": "",
+ "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408070007/default.png",
+ "kind": "dick_sundries",
+ "iId": "155"
+}

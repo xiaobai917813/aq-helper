@@ -1,0 +1,10 @@
+{
+ "id": "408140014",
+ "name": "老式收音机",
+ "short": "老式收音机",
+ "desc": "音质不佳的收音机。",
+ "weight": "",
+ "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408140014/default.png",
+ "kind": "dick_sundries",
+ "iId": "276"
+}

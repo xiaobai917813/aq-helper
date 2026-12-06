@@ -1,0 +1,10 @@
+{
+ "id": "408100003",
+ "name": "压力表",
+ "short": "压力表",
+ "desc": "测量压力的装置，但无法测量人的精神压力。",
+ "weight": "",
+ "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408100003/default.png",
+ "kind": "dick_sundries",
+ "iId": "216"
+}

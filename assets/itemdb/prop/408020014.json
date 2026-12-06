@@ -1,0 +1,10 @@
+{
+ "id": "408020014",
+ "name": "电缆",
+ "short": "电缆",
+ "desc": "增强型电缆，专门用于对强度有极高要求的系统。",
+ "weight": "",
+ "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408020014/default.png",
+ "kind": "dick_sundries",
+ "iId": "27"
+}

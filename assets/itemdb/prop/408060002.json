@@ -1,0 +1,10 @@
+{
+ "id": "408060002",
+ "name": "杀虫剂",
+ "short": "杀虫剂",
+ "desc": "消灭蟑螂和蚂蚁的利器，别喷到自己的眼睛。",
+ "weight": "",
+ "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408060002/default.png",
+ "kind": "dick_sundries",
+ "iId": "103"
+}

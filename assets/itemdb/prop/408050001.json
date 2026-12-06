@@ -1,0 +1,10 @@
+{
+ "id": "408050001",
+ "name": "电钻",
+ "short": "电钻",
+ "desc": "一个被遗弃的电钻，充电的接口已经被破坏。",
+ "weight": "",
+ "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408050001/default.png",
+ "kind": "dick_sundries",
+ "iId": "71"
+}

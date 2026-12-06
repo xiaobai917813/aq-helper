@@ -1,0 +1,10 @@
+{
+ "id": "408060038",
+ "name": "除锈剂",
+ "short": "除锈剂",
+ "desc": "家用除锈剂，可以去除生锈物件表面的铁锈，或者对金属工具进行日常维护。",
+ "weight": "",
+ "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408060038/default.png",
+ "kind": "dick_sundries",
+ "iId": "135"
+}

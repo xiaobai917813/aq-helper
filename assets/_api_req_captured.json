@@ -1,0 +1,47 @@
+[
+  {
+    "url": "https://aqtwwx.top/api/api/basic/v1/advert/dzi-open/validList",
+    "method": "GET",
+    "headers": {
+      "sec-ch-ua-platform": "\"Windows\"",
+      "Referer": "https://aqtwwx.top/item-list?category=all",
+      "sec-ch-ua": "\"Chromium\";v=\"158\", \"Not.A/Brand\";v=\"24\", \"Microsoft Edge\";v=\"158\"",
+      "X-Qwe": "E4x4td66QWC4udkXeEGkO3YN8NXrXFo46XaJwL03dlb1GzUNwrFI+TIwDWNJ5w+xwC4FkTMvdMRvGKWr5Qod7w==",
+      "sec-ch-ua-mobile": "?0",
+      "X-Abc": "MTc5NjE4NDgzMDc3NA==",
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0",
+      "Accept": "application/json, text/plain, */*",
+      "X-Xyz": "1xDF57b6"
+    },
+    "postData": null
+  },
+  {
+    "url": "https://aqtwwx.top/api/api/basic/v1/user/dzi-open/onlineStatistics",
+    "method": "GET",
+    "headers": {
+      "sec-ch-ua-platform": "\"Windows\"",
+      "Referer": "https://aqtwwx.top/item-list?category=all",
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0",
+      "Accept": "application/json, text/plain, */*",
+      "sec-ch-ua": "\"Chromium\";v=\"158\", \"Not.A/Brand\";v=\"24\", \"Microsoft Edge\";v=\"158\"",
+      "sec-ch-ua-mobile": "?0"
+    },
+    "postData": null
+  },
+  {
+    "url": "https://aqtwwx.top/api/api/basic/v1/itemInfo/dzi-open/list?page=1&pageSize=20&sortBy=currentPrice&sortOrder=desc&minLevel=0&maxLevel=7&minPrice=0",
+    "method": "GET",
+    "headers": {
+      "sec-ch-ua-platform": "\"Windows\"",
+      "Referer": "https://aqtwwx.top/item-list?category=all",
+      "sec-ch-ua": "\"Chromium\";v=\"158\", \"Not.A/Brand\";v=\"24\", \"Microsoft Edge\";v=\"158\"",
+      "X-Qwe": "SgtpjiqD4PlDqFuVKiP3VvQAkakVQzSvrnt5x807S4vqYVf2vOcInKZNDC7lEqHO/tAePqFdIGeNVLn2hd0Urw==",
+      "sec-ch-ua-mobile": "?0",
+      "X-Abc": "MTc5NjE4NDgzMDkyNg==",
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0",
+      "Accept": "application/json, text/plain, */*",
+      "X-Xyz": "x1kTq8ne"
+    },
+    "postData": null
+  }
+]
