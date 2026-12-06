@@ -2721,44 +2721,62 @@ class App:
 
         threading.Thread(target=worker, daemon=True).start()
 
-    def _download_update(self, url, dst, on_pct=None, min_mb=10):
+    def _download_update(self, url, dst, on_pct=None, min_mb=10, retries=2):
         """下载 + 校验，返回 (ok, msg)。校验不过会删掉半截文件。
 
         两个硬性校验，缺一不可：
           · 大小 ≥ min_mb（否则八成是下了个网页/错误页）
           · 前两字节是 MZ（PE 文件头，否则就是个 HTML/JSON）
+
+        为什么要重试：GitHub 的 release 直链会 302 到
+        release-assets.githubusercontent.com，首次连接偶尔在 TLS 握手后
+        就不吐数据了，撑满 30 秒 socket 超时直接失败；紧接着再连一次
+        往往就正常（实测第 1 次 30 秒超时、第 2 次 16 秒下完、sha256 一致）。
+        所以失败后清掉半截文件、歇 1.5 秒重来，最多 retries 次。
         """
+        import time as _t
         import urllib.request
-        try:
-            req = urllib.request.Request(
-                url, headers={"User-Agent": "AQHelper/%s" % APP_VERSION})
-            with urllib.request.urlopen(req, timeout=30) as r, open(dst, "wb") as f:
-                total = int(r.headers.get("Content-Length") or 0)
-                got = 0
-                while True:
-                    chunk = r.read(65536)
-                    if not chunk:
-                        break
-                    f.write(chunk)
-                    got += len(chunk)
-                    if on_pct and total:
-                        on_pct(min(99, int(got * 100.0 / total)))
-            sz = os.path.getsize(dst)
-            with open(dst, "rb") as f:
-                head = f.read(2)
-            if sz < min_mb * 1024 * 1024:
-                raise ValueError("下载的文件太小（%.1f MB），不像完整的 exe"
-                                 % (sz / 1048576.0))
-            if head != b"MZ":
-                raise ValueError("下载的不是 Windows 程序（缺 MZ 头），地址可能填错了")
-            return True, "%d MB" % round(sz / 1048576.0, 1)
-        except Exception as e:
+
+        last = ""
+        for attempt in range(retries + 1):
             try:
-                if os.path.exists(dst):
-                    os.remove(dst)
-            except Exception:
-                pass
-            return False, repr(e)
+                req = urllib.request.Request(url, headers={
+                    "User-Agent": "AQHelper/%s" % APP_VERSION,
+                    "Range": "bytes=0-",   # 显式要整段，走 206 分支更稳
+                })
+                with urllib.request.urlopen(req, timeout=30) as r, open(dst, "wb") as f:
+                    total = int(r.headers.get("Content-Length") or 0)
+                    got = 0
+                    while True:
+                        chunk = r.read(65536)
+                        if not chunk:
+                            break
+                        f.write(chunk)
+                        got += len(chunk)
+                        if on_pct and total:
+                            on_pct(min(99, int(got * 100.0 / total)))
+                sz = os.path.getsize(dst)
+                with open(dst, "rb") as f:
+                    head = f.read(2)
+                if sz < min_mb * 1024 * 1024:
+                    raise ValueError("下载的文件太小（%.1f MB），不像完整的 exe"
+                                     % (sz / 1048576.0))
+                if head != b"MZ":
+                    raise ValueError("下载的不是 Windows 程序（缺 MZ 头），地址可能填错了")
+                return True, "%d MB" % round(sz / 1048576.0, 1)
+            except Exception as e:
+                last = repr(e)
+                try:
+                    if os.path.exists(dst):
+                        os.remove(dst)
+                except Exception:
+                    pass
+                if attempt < retries:
+                    if on_pct:
+                        on_pct(0)
+                    _t.sleep(1.5)
+                    continue
+        return False, last
 
     def _build_update_bat(self, old_exe, new_exe):
         """生成替换脚本内容（不写盘、不执行，方便测试直接验文本）。

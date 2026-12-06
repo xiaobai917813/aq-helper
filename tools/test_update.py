@@ -95,12 +95,21 @@ WRAPPED = {"code": 0, "data": GOOD}
 class H(BaseHTTPRequestHandler):
     body = b"{}"
     ctype = "application/json"
+    CALLS = [0]
+    FAIL_FIRST = [False]
 
     def do_GET(self):
+        H.CALLS[0] += 1
         self.send_response(200)
         self.send_header("Content-Type", self.ctype)
         self.send_header("Content-Length", str(len(self.body)))
         self.end_headers()
+        if H.FAIL_FIRST[0] and H.CALLS[0] == 1:
+            # 模拟 GitHub release-assets 首次连接「握手完就不吐数据」
+            # 这里用「声明 11MB 只给 2 字节就关」代替，客户端会当成半截文件
+            self.wfile.write(b"MZ")
+            self.close_connection = True
+            return
         self.wfile.write(self.body)
 
     def log_message(self, *a):
@@ -225,6 +234,17 @@ set_body(b"<html>" + b"x" * (11 * 1024 * 1024))     # 够大但不是 PE
 ok, msg = app._download_update(BASE, tmp, min_mb=10)
 check("非 MZ 头 → 拒绝", (not ok) and "MZ" in msg, msg)
 check("拒绝后不留半截文件", not os.path.exists(tmp))
+
+print("[5.1] 首次连接被截断 → 自动重试")
+H.CALLS[0] = 0
+H.FAIL_FIRST[0] = True
+set_body(b"MZ" + b"\0" * (11 * 1024 * 1024))
+ok, msg = app._download_update(BASE, tmp, min_mb=10)
+check("首次半截后自动重试成功", ok, msg)
+check("确实发了两次请求", H.CALLS[0] == 2, H.CALLS[0])
+H.FAIL_FIRST[0] = False
+if os.path.exists(tmp):
+    os.remove(tmp)
 
 print("[6] 替换脚本")
 fake_new = os.path.join(ROOT, "updates", "_fake_new.exe")
