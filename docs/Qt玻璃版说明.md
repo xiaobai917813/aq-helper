@@ -213,4 +213,11 @@ python -m venv .venv_qt
 - **制造台 Qt 查看器（解除封存）**：`CraftDialog` 只读查看器，左列表按 弹药/装备/药品/战术道具 分组（带配方图+等级），右侧 QTextBrowser 渲染研究成果树（品质星/研究分/说明）；数据用更新后的 recipes.json（27 配方）。主界面新增「🛠 制造台」入口（扩展按钮 5→7）。
 - **打包/发布**：新增 `app_qt/aq-helper.spec`（PyInstaller 单文件，含 liquidglass lgwin.dll/frag + assets/tools/图标）、`installer/aq-helper.nsi`（NSIS 安装包+快捷方式+卸载）、`build_installer.bat`（一键 PyInstaller→NSIS）、README「Qt 版打包与发布」章节。.gitignore 补 build/dist/installer exe/toast_icon。
 - **严格查 bug**：pyflakes 全量清零（清掉 unused import/变量）；编译+冒烟全绿；边界用例全过（mark=False 不写 key_alert_state、改名同名冲突不覆盖、CraftDialog 缺数据不崩、源码模式更新只开浏览器、download_update 流式+进度+无 .part 残留、frozen 更新走下载→替换）。修了一处：改名同名冲突原先返回「保存失败」但别名已写入，改为返回成功+「文件名保持不变」提示，避免误导。
-- **环境限制**：本机未装 PyInstaller/NSIS，二进制构建未在此执行（脚本就绪，在装有工具的机器跑 `build_installer.bat`）；沙盒拦截 schtasks，计划任务自愈实测受限。
+- **环境限制**：沙盒拦截 schtasks，计划任务自愈实测受限。
+
+## 2026-12-29 第十七轮：真跑打包 —— 单文件 exe + NSIS 安装包已产出
+
+- 本机 pip 装 PyInstaller 6.22.3 后真跑 `PyInstaller app_qt/aq-helper.spec`：**dist/aq-helper.exe ≈ 53MB**（单文件、自带运行时）。spec 精简 datas：只带 assets/itemdb + assets/craft + item_names.json + 顶层 tools/*.py + 图标 + liquidglass lgwin.dll/frag；**排除** item_images(101M 图库，运行时走 CDN 缓存)、market/shop_cache(缓存)、tools/aq_app_extracted(反编译产物)。
+- NSIS 用仓库自带 `build_tools/nsis/nsis-3.11/makensis.exe` 跑 `installer/aq-helper.nsi` → **dist_installer/aq-helper-setup-qt.exe ≈ 52.9MB**。坑：NSIS Unicode 脚本必须 **UTF-8 带 BOM**，否则报「Bad text encoding line 1」；已补 BOM。
+- 验证：frozen exe `--ui-preview` 能正常起窗运行（12s 超时杀死=一直活着没崩）；Analysis toc 含 lgwin.dll/liquidglass.frag；warn 里 missing module 全为 POSIX 可选项（pwd/grp/fcntl/posix/_scproxy 等），Windows 无影响。
+- 安装包未在本机实际安装（避免改系统）；产物在 dist/ 与 dist_installer/（已 gitignore，不入库）。

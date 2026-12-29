@@ -2,15 +2,20 @@
 # PyInstaller spec —— 暗区突围无限小助手 Qt 液态玻璃版（单文件 exe）
 # 用法：.venv_qt\Scripts\python.exe -m PyInstaller app_qt\aq-helper.spec --noconfirm
 # 产物：dist\aq-helper.exe（自带运行时，无需装 Python）
+import glob
 import os
 from PyInstaller.utils.hooks import collect_dynamic_libs
 
 ROOT = os.path.abspath(os.path.join(SPECPATH, ".."))
 VENV = os.path.join(ROOT, ".venv_qt", "Lib", "site-packages")
 
+# 只带运行必需的数据：物品库/制造台/名字表 + 顶层工具脚本。
+# 排除：item_images(101M 图库，运行时走 CDN 缓存)、market/shop_cache(缓存)、
+#       tools/aq_app_extracted(反编译产物，版权不属于本项目)、shots 等。
 datas = [
-    (os.path.join(ROOT, "assets"), "assets"),
-    (os.path.join(ROOT, "tools"), "tools"),
+    (os.path.join(ROOT, "assets", "itemdb"), "assets/itemdb"),
+    (os.path.join(ROOT, "assets", "craft"), "assets/craft"),
+    (os.path.join(ROOT, "assets", "item_names.json"), "assets"),
     (os.path.join(ROOT, "version.json"), "."),
     (os.path.join(ROOT, "config", "settings.example.json"), "config"),
     (os.path.join(ROOT, "app", "app.ico"), "."),
@@ -21,6 +26,8 @@ datas = [
     (os.path.join(VENV, "liquidglass", "lgwin.dll"), "liquidglass"),
     (os.path.join(VENV, "liquidglass", "liquidglass.frag"), "liquidglass"),
 ]
+for _py in sorted(glob.glob(os.path.join(ROOT, "tools", "*.py"))):
+    datas.append((_py, "tools"))
 binaries = []
 for src, dst in collect_dynamic_libs("liquidglass"):
     binaries.append((src, dst or "liquidglass"))

@@ -1,4 +1,4 @@
-; 暗区突围无限小助手 · Qt 液态玻璃版安装包（NSIS 3.11, Unicode）
+﻿; 暗区突围无限小助手 · Qt 液态玻璃版安装包（NSIS 3.11, Unicode）
 ; 先跑 build_installer.bat 生成 dist\aq-helper.exe（PyInstaller 单文件），再 makensis 本脚本。
 Unicode true
 !include "MUI2.nsh"
