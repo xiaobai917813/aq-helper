@@ -960,10 +960,21 @@ def ver_tuple(s):
 # 结果自动更新永远不触发（发布版实测 update_url 就是空的）。
 DEFAULT_UPDATE_URL = ("https://raw.githubusercontent.com/"
                       "xiaobai917813/aq-helper/main/version.json")
+# 直连失败时依次尝试的加速前缀（实测直连 3 次超时 1 次，镜像 3/3 且 1 秒内）
+UPDATE_MIRRORS = ("https://gh-proxy.com/",)
 
 
 def update_url():
     return str(load_settings().get("update_url") or DEFAULT_UPDATE_URL).strip()
+
+
+def _url_candidates(url):
+    """GitHub 直连在国内经常卡到超时；失败时自动换加速镜像再试一次。"""
+    yield url
+    if "github.com" in url or "githubusercontent.com" in url:
+        for m in UPDATE_MIRRORS:
+            if not url.startswith(m):
+                yield m + url
 
 
 def fetch_update_info(url=None):
@@ -971,19 +982,22 @@ def fetch_update_info(url=None):
     url = url or update_url()
     if not url:
         return None, "还没填更新地址"
-    try:
-        import urllib.request
-        req = urllib.request.Request(url, headers={"User-Agent": "AQHelper/%s" % APP_VERSION})
-        with urllib.request.urlopen(req, timeout=10) as r:
-            raw = r.read(262144).decode("utf-8", "replace")
-        d = json.loads(raw)
-        if isinstance(d, dict) and "version" not in d and isinstance(d.get("data"), dict):
-            d = d["data"]
-        if not isinstance(d, dict) or not d.get("version"):
-            raise ValueError("version.json 里没有 version 字段")
-        return d, None
-    except Exception as e:
-        return None, e
+    import urllib.request
+    last = None
+    for u in _url_candidates(url):
+        try:
+            req = urllib.request.Request(u, headers={"User-Agent": "AQHelper/%s" % APP_VERSION})
+            with urllib.request.urlopen(req, timeout=10) as r:
+                raw = r.read(262144).decode("utf-8", "replace")
+            d = json.loads(raw)
+            if isinstance(d, dict) and "version" not in d and isinstance(d.get("data"), dict):
+                d = d["data"]
+            if not isinstance(d, dict) or not d.get("version"):
+                raise ValueError("version.json 里没有 version 字段")
+            return d, None
+        except Exception as e:
+            last = e
+    return None, last
 
 
 def download_update(url, dest, progress=None, timeout=120):
@@ -993,39 +1007,42 @@ def download_update(url, dest, progress=None, timeout=120):
     """
     import urllib.request
     tmp = dest + ".part"
-    try:
-        os.makedirs(os.path.dirname(dest) or ".", exist_ok=True)
-        req = urllib.request.Request(url, headers={"User-Agent": "AQHelper/%s" % APP_VERSION})
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            total = 0
-            try:
-                total = int(r.headers.get("Content-Length") or 0)
-            except Exception:
-                total = 0
-            done = 0
-            with open(tmp, "wb") as f:
-                while True:
-                    chunk = r.read(65536)
-                    if not chunk:
-                        break
-                    f.write(chunk)
-                    done += len(chunk)
-                    if progress:
-                        try:
-                            progress(done, total)
-                        except Exception:
-                            pass
-        if done <= 0:
-            raise ValueError("下载内容为空")
-        os.replace(tmp, dest)
-        return True, "", done
-    except Exception as e:
+    last = ""
+    for u in _url_candidates(url):
         try:
-            if os.path.exists(tmp):
-                os.remove(tmp)
-        except Exception:
-            pass
-        return False, repr(e), 0
+            os.makedirs(os.path.dirname(dest) or ".", exist_ok=True)
+            req = urllib.request.Request(u, headers={"User-Agent": "AQHelper/%s" % APP_VERSION})
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                total = 0
+                try:
+                    total = int(r.headers.get("Content-Length") or 0)
+                except Exception:
+                    total = 0
+                done = 0
+                with open(tmp, "wb") as f:
+                    while True:
+                        chunk = r.read(65536)
+                        if not chunk:
+                            break
+                        f.write(chunk)
+                        done += len(chunk)
+                        if progress:
+                            try:
+                                progress(done, total)
+                            except Exception:
+                                pass
+            if done <= 0:
+                raise ValueError("下载内容为空")
+            os.replace(tmp, dest)
+            return True, "", done
+        except Exception as e:
+            last = repr(e)
+            try:
+                if os.path.exists(tmp):
+                    os.remove(tmp)
+            except Exception:
+                pass
+    return False, last, 0
 
 
 def write_apply_bat(new_exe, target_exe, pid, relaunch_args=""):
