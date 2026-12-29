@@ -35,17 +35,22 @@
 
 推荐用安装包（自带 Python 运行时，装完双击桌面快捷方式就能用）：
 
-1. 下载 `aq-helper-setup-v1.2.0.exe`（47 MB，见本仓库 `dist_installer\` 或 Releases）
-2. 双击下一步到底，默认装到 `%LOCALAPPDATA%\Programs\AqHelper`，自动建桌面 + 开始菜单快捷方式
+1. 到 [Releases](../../releases) 下载 `aq-helper-setup-qt.exe`（约 50 MB）
+2. 双击下一步到底，默认装到 `%LOCALAPPDATA%\Programs\AqHelperQt`，自动建桌面 + 开始菜单快捷方式
 3. 卸载：开始菜单「卸载 暗区小助手」，或 Windows 设置 → 应用
 
-不想用安装包也可以下绿色版 `aq-helper.exe` 自己放目录里（绿色版需要系统里有 Python 3.8+；安装包自带 Python，不用另装）：
+不想装也可以下绿色版 `aq-helper.exe`，放哪个目录都能双击跑。
+**两个包都自带 Python 运行时，你机器上不用装 Python。**
 
 > ⚠️ **国内直接点 Release 里的下载按钮大概率下不动** —— 卡在 0% 或者爬到几十 KB 就不动了。
-> 用这个加速链接，是同一个文件，实测 37 秒下完：
+> 用加速链接，是同一个文件：
 >
 > ```
-> https://gh-proxy.com/https://github.com/xiaobai917813/aq-helper/releases/download/v1.2.0/aq-helper.exe
+> 绿色版：
+> https://gh-proxy.com/https://github.com/xiaobai917813/aq-helper/releases/download/v1.1.0/aq-helper.exe
+>
+> 安装包：
+> https://gh-proxy.com/https://github.com/xiaobai917813/aq-helper/releases/download/v1.1.0/aq-helper-setup-qt.exe
 > ```
 
 **2. 抓一次 Cookie**
