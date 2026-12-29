@@ -55,3 +55,16 @@ assets/_items-*.js
 # ---------- 能重新生成的报告 / 原图备份 ----------
 assets/craft/制造台配方总表.html
 assets/craft/icons_bak_big/
+
+# ---------- Qt 版开发虚拟环境（体积大，不入库） ----------
+.venv_qt/
+
+# ---------- Qt 版打包产物 / 第三方打包工具（不入库） ----------
+build/
+dist/
+build_qt/
+build_installer/
+build_tools/
+dist_installer/
+installer/*.exe
+config/toast_icon.png

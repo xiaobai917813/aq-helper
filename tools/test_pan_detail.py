@@ -42,16 +42,22 @@ def pump(t, n=3):
         t.win.update()
 
 
-def settle(t, limit=4.0):
+def settle(t, limit=6.0):
     """等缩放动画跑完。★ 2026-12-05 起缩放是过渡动画：滚轮只登记目标值，
     渲染值逐帧逼近（30ms/帧），收尾帧才连左卡一起画。
     所以量左卡必须等 _zoom_job 清空，这等价于动画收敛、用户停手。
+    ★ 2026-12-29：收尾帧清空 job 后，Tk 还要再跑几轮 idle 才把几何/字号同步到
+    查询接口；原先立刻返回偶尔量到上一帧（偶发抖动），这里多泵几轮再交差。
     """
     a = time.perf_counter()
     while time.perf_counter() - a < limit:
         t.win.update_idletasks()
         t.win.update()
         if t._zoom_job is None and t._rr_job is None:
+            for _ in range(3):
+                t.win.update_idletasks()
+                t.win.update()
+                time.sleep(0.01)
             return True
         time.sleep(0.01)
     return False

@@ -1,0 +1,10 @@
+{
+ "id": "408120001",
+ "name": "武器零件",
+ "short": "武器零件",
+ "desc": "武器拆解出的零件，可用于再次加工。",
+ "weight": "",
+ "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408120001/default.png",
+ "kind": "dick_sundries",
+ "iId": "236"
+}

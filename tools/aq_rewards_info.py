@@ -9,7 +9,10 @@ import sys
 import urllib.request
 import urllib.parse
 
-BASE_DIR = r"E:\deepseek6"
+_HERE = os.path.dirname(os.path.abspath(__file__))
+BASE_DIR = os.path.dirname(_HERE)
+if not os.path.isdir(os.path.join(BASE_DIR, "config")) and os.path.isdir(os.path.join(BASE_DIR, "..", "config")):
+    BASE_DIR = os.path.abspath(os.path.join(BASE_DIR, ".."))
 CONFIG_DIR = os.path.join(BASE_DIR, "config")
 IDE_PAGE = "https://comm.ams.game.qq.com/ide/page/55_uMBqb4"
 IDE = "https://comm.ams.game.qq.com/ide/"

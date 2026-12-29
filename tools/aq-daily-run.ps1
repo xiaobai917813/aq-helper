@@ -6,7 +6,7 @@
 param([switch]$Lite)
 
 $ErrorActionPreference = 'Continue'
-$BaseDir = "E:\deepseek6"
+$BaseDir = Split-Path -Parent $PSScriptRoot
 $Tools = Join-Path $BaseDir "tools"
 $LogDir = Join-Path $BaseDir "logs"
 New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
@@ -25,7 +25,10 @@ try {
     [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
     $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 } catch { }
+# 安装版优先用安装包自带的 Python 运行时（runtime\python\python.exe），否则用系统 python
 $python = "python"
+$bundled = Join-Path $BaseDir "runtime\python\python.exe"
+if (Test-Path $bundled) { $python = $bundled }
 $cookieFiles = Get-ChildItem (Join-Path $BaseDir "config\aq_cookie*.json") -ErrorAction SilentlyContinue
 
 # ==================== 轻量模式：只跑 任务 + 活跃度 ====================

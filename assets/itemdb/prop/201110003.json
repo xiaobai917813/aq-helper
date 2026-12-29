@@ -1,0 +1,10 @@
+{
+ "id": "201110003",
+ "name": "AR专属截短枪管",
+ "short": "AR短枪管",
+ "desc": "产自零界点的AR 15系列武器260毫米枪管，支持5.56×45毫米弹药。\n",
+ "weight": "0.5",
+ "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/201110003/default.png",
+ "kind": "dick_prop",
+ "iId": "916"
+}

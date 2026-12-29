@@ -1,0 +1,10 @@
+{
+ "id": "408050027",
+ "name": "缓降器",
+ "short": "缓降器",
+ "desc": "用于安全逃生的缓降器，固定后能够让使用者从高速安全缓速降落至地面。",
+ "weight": "",
+ "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408050027/default.png",
+ "kind": "dick_sundries",
+ "iId": "93"
+}

@@ -1,0 +1,10 @@
+{
+ "id": "408030012",
+ "name": "机械硬盘",
+ "short": "机械硬盘",
+ "desc": "已经损坏的机械硬盘，里面的磁铁看起来还有点用。",
+ "weight": "",
+ "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408030012/default.png",
+ "kind": "dick_sundries",
+ "iId": "50"
+}

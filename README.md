@@ -31,23 +31,24 @@
 
 ## 怎么用
 
-**1. 下载**
+**1. 下载安装**
 
-去 [Releases](../../releases) 下 `aq-helper.exe`。
+推荐用安装包（自带 Python 运行时，装完双击桌面快捷方式就能用）：
+
+1. 下载 `aq-helper-setup-v1.2.0.exe`（47 MB，见本仓库 `dist_installer\` 或 Releases）
+2. 双击下一步到底，默认装到 `%LOCALAPPDATA%\Programs\AqHelper`，自动建桌面 + 开始菜单快捷方式
+3. 卸载：开始菜单「卸载 暗区小助手」，或 Windows 设置 → 应用
+
+不想用安装包也可以下绿色版 `aq-helper.exe` 自己放目录里（绿色版需要系统里有 Python 3.8+；安装包自带 Python，不用另装）：
 
 > ⚠️ **国内直接点 Release 里的下载按钮大概率下不动** —— 卡在 0% 或者爬到几十 KB 就不动了。
 > 用这个加速链接，是同一个文件，实测 37 秒下完：
 >
 > ```
-> https://gh-proxy.com/https://github.com/xiaobai917813/aq-helper/releases/download/v1.0.0/aq-helper.exe
+> https://gh-proxy.com/https://github.com/xiaobai917813/aq-helper/releases/download/v1.2.0/aq-helper.exe
 > ```
 
-**2. 放哪都行**
-
-只要那个目录**能写**——程序会自己建 `config\` 和 `logs\`。
-别放 `C:\Program Files` 这种要管理员权限的地方。
-
-**3. 抓一次 Cookie**
+**2. 抓一次 Cookie**
 
 双击打开 → 点「🔗 绑定教程」→ 按里面的 6 步走。
 
@@ -57,7 +58,7 @@
 > **Cookie 只存在你自己电脑的 `config\` 目录里，不会上传到任何地方。**
 > 这个仓库里也一份都没有。
 
-**4. 点「▶ 一键全自动」**
+**3. 点「▶ 一键全自动」**
 
 跑完日志会告诉你每个号签到了没、商店刷了几次、奖励领到没。
 
@@ -131,6 +132,25 @@ python aq_app.py
 
 目录大致是：`app/` 主程序，`tools/` 各个接口脚本和回归测试，`docs/` 接口分析和使用说明，
 `assets/` 制造台数据和图片。
+
+---
+
+## Qt 液态玻璃版：打包与发布
+
+源码版直接 `run_qt.bat`（自动用改名运行时 `.venv_qt\runtime\aq-helper.exe`，防游戏加加误判）。
+要出安装包 / 单文件 exe：
+
+1. 装依赖：`app_qt\install_deps.bat`（PySide6-Essentials + liquidglass）。
+2. 一键打包：`build_installer.bat`
+   - 先 `PyInstaller app_qt\aq-helper.spec` → `dist\aq-helper.exe`（单文件、自带运行时、含 liquidglass 原生 dll 与 assets/tools；缺 PyInstaller 会自动 pip 装）；
+   - 再 NSIS `installer\aq-helper.nsi` → `dist_installer\aq-helper-setup-qt.exe`（优先 PATH 里的 makensis，否则用仓库自带 `build_tools\nsis\nsis-3.11\makensis.exe`；两者都没有则只出 exe 并提示）。
+3. 发布：把 `aq-helper.exe` 上传到 GitHub Release，并更新 `version.json` 的 `version` / `url` / `notes`。
+   程序内「检查更新」拉到新 `version.json` 后，**frozen 模式**会后台下载新 exe → 写 `_apply_update.bat`
+   （等旧进程退出 → 覆盖 → 重启 → 自删）完成自替换；源码模式只打开下载页。
+4. 通知中心点通知可拉起程序：靠注册 `aqhelper://` 协议（`core.ensure_toast_protocol`），安装后首次发通知时自动注册。
+
+> 打包机需 Windows + Python 3.10+（.venv_qt）；NSIS 可用 PATH 里的或仓库自带 build_tools 副本。
+> 本仓库不含构建产物与第三方打包工具（`build/`、`dist/`、`build_installer/`、`build_tools/`、`dist_installer/`、`installer/*.exe` 已 gitignore）。
 
 ---
 

@@ -10,7 +10,10 @@ import time
 import urllib.request
 import urllib.parse
 
-BASE_DIR = r"E:\deepseek6"
+_HERE = os.path.dirname(os.path.abspath(__file__))
+BASE_DIR = os.path.dirname(_HERE)
+if not os.path.isdir(os.path.join(BASE_DIR, "config")) and os.path.isdir(os.path.join(BASE_DIR, "..", "config")):
+    BASE_DIR = os.path.abspath(os.path.join(BASE_DIR, ".."))
 CONFIG = BASE_DIR + r"\config\aq_cookie_91.json"
 LOG_DIR = os.path.join(BASE_DIR, "logs")
 os.makedirs(LOG_DIR, exist_ok=True)

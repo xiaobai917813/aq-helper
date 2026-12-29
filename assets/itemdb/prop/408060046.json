@@ -1,0 +1,10 @@
+{
+ "id": "408060046",
+ "name": "便携酒精炉",
+ "short": "便携酒精炉",
+ "desc": "便携式酒精炉，能够在野外环境简单生火，是露营的常备物件之一。",
+ "weight": "",
+ "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408060046/default.png",
+ "kind": "dick_sundries",
+ "iId": "143"
+}

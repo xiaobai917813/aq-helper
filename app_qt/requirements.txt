@@ -1,0 +1,11 @@
+# 安装依赖（二选一）
+#   A) 双击 app_qt\install_deps.bat（自动建 .venv_qt 并装好；PySide6-Essentials 装完后
+#      用 --no-deps 装 liquidglass，避免它把整套 PySide6 Addons/WebEngine 也拉下来；
+#      末尾自动生成 .venv_qt\runtime\aq-helper.exe 改名运行时）
+#   B) 手动：
+#      python -m venv .venv_qt
+#      .venv_qt\Scripts\python -m pip install PySide6-Essentials==6.12.1
+#      .venv_qt\Scripts\python -m pip install --no-deps liquidglass==0.5.1
+#      .venv_qt\Scripts\python app_qt\make_runtime.py
+PySide6-Essentials==6.12.1
+liquidglass==0.5.1

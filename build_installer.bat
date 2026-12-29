@@ -1,0 +1,44 @@
+@echo off
+rem Build aq-helper.exe (PyInstaller single-file) then aq-helper-setup-qt.exe (NSIS).
+rem NSIS is vendored at build_tools\nsis\nsis-3.11\makensis.exe (fallback if not on PATH).
+setlocal
+cd /d "%~dp0"
+
+if not exist ".venv_qt\Scripts\python.exe" (
+  echo [ERR] .venv_qt not found. Run app_qt\install_deps.bat first.
+  exit /b 1
+)
+
+".venv_qt\Scripts\python.exe" -m PyInstaller --version >nul 2>nul
+if errorlevel 1 (
+  echo [..] installing PyInstaller into .venv_qt
+  ".venv_qt\Scripts\python.exe" -m pip install pyinstaller -i https://pypi.tuna.tsinghua.edu.cn/simple
+)
+
+echo [1/2] PyInstaller build ...
+".venv_qt\Scripts\python.exe" -m PyInstaller app_qt\aq-helper.spec --noconfirm --distpath dist --workpath build
+if errorlevel 1 (
+  echo [ERR] PyInstaller failed.
+  exit /b 1
+)
+
+set "MAKENSIS=makensis"
+where makensis >nul 2>nul
+if errorlevel 1 (
+  if exist "build_tools\nsis\nsis-3.11\makensis.exe" (
+    set "MAKENSIS=build_tools\nsis\nsis-3.11\makensis.exe"
+  ) else (
+    echo [WARN] makensis not found. exe is at dist\aq-helper.exe ; install NSIS or keep build_tools\nsis.
+    exit /b 0
+  )
+)
+
+echo [2/2] NSIS installer ...
+if not exist "dist_installer" mkdir "dist_installer"
+"%MAKENSIS%" installer\aq-helper.nsi
+if errorlevel 1 (
+  echo [ERR] NSIS failed.
+  exit /b 1
+)
+echo [OK] dist_installer\aq-helper-setup-qt.exe
+endlocal

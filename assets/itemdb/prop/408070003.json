@@ -1,0 +1,10 @@
+{
+ "id": "408070003",
+ "name": "体温枪",
+ "short": "体温枪",
+ "desc": "一种用于快速检查体温的医疗设备。",
+ "weight": "",
+ "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408070003/default.png",
+ "kind": "dick_sundries",
+ "iId": "151"
+}

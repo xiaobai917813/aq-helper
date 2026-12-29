@@ -5,7 +5,7 @@
 param([string]$Account = "", [string]$Since = "")
 
 $ErrorActionPreference = 'Stop'
-$BaseDir = "E:\deepseek6"
+$BaseDir = Split-Path -Parent $PSScriptRoot
 $Tools = Join-Path $BaseDir "tools"
 $LogDir = Join-Path $BaseDir "logs"
 New-Item -ItemType Directory -Force -Path $LogDir | Out-Null

@@ -1,0 +1,10 @@
+{
+ "id": "401010002",
+ "name": "特效止痛药",
+ "short": "特效止痛药",
+ "desc": "一瓶特效止痛胶囊，通过减少前列腺素的合成缓解疼痛，也可用于治疗感冒发热。",
+ "weight": "0",
+ "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/401010002/default.png",
+ "kind": "dick_prop",
+ "iId": "93"
+}

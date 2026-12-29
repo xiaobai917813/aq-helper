@@ -1,6 +1,6 @@
 {
-  "version": "1.0.0",
-  "url": "https://gh-proxy.com/https://github.com/xiaobai917813/aq-helper/releases/download/v1.0.0/aq-helper.exe",
-  "notes": "首个公开版本。\n\n- 一键全自动：签到 / 刷新商店 / 领取任务 / 活跃度奖励，多账号逐个跑\n- Cookie 失效自检：启动、跑前各查一次\n- 定时自动跑：Windows 计划任务驱动，关掉程序也会跑；可自定义间隔与时间段\n- 8 套主题 + 自定义配色 + 方案库\n- 制造台：藏身处制造配方树\n- 自动更新：从这一版起支持",
+  "version": "1.2.0",
+  "url": "https://gh-proxy.com/https://github.com/xiaobai917813/aq-helper/releases/download/v1.2.0/aq-helper.exe",
+  "notes": "v1.2.0（2026-12-29）\\n- 液态玻璃共 5 款：深空 + 新增 4 款变体（极光玻璃 / 绯樱玻璃 / 琥珀玻璃 / 冰霜玻璃）\\n- 主界面新增「画风」快切条：经典画风 ⇄ 液态玻璃 一键切换，5 款玻璃直接点选\\n- 窗口控制按钮区重做：自绘无边框标题栏，最小化 / 最大化·还原 / 关闭 随主题配色，可拖动；四边 / 四角可拖拽缩放\\n- 启动加载画面（Splash）可开可关：设置 →「启动时显示加载画面」\\n- 修复写死路径的 tools 脚本，安装到任意目录都能用\\n- 新增安装包：安装即可用，自带 Python 运行时，无需单独装 Python\\n- 版本号 1.1.0 → 1.2.0",
   "min_version": ""
 }

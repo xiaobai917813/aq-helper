@@ -1,0 +1,1784 @@
+# -*- coding: utf-8 -*-
+"""Qt 版核心工具：路径、配置、账号、日志清理。只依赖标准库（不 import tkinter）。"""
+import glob
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import threading
+import time
+
+from app_qt import theme
+
+
+def _find_base_dir():
+    if getattr(sys, "frozen", False):
+        d = os.path.dirname(os.path.abspath(sys.executable))
+    else:
+        d = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    for _ in range(5):
+        if os.path.isdir(os.path.join(d, "tools")):
+            return d
+        parent = os.path.dirname(d)
+        if parent == d:
+            break
+        d = parent
+    return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+BASE_DIR = _find_base_dir()
+TOOLS = os.path.join(BASE_DIR, "tools")
+CONFIG_DIR = os.path.join(BASE_DIR, "config")
+LOG_DIR = os.path.join(BASE_DIR, "logs")
+ASSETS = os.path.join(BASE_DIR, "assets")
+UPDATE_DIR = os.path.join(BASE_DIR, "updates")
+
+if getattr(sys, "frozen", False):
+    _bundled_py = os.path.join(BASE_DIR, "runtime", "python", "python.exe")
+    PY = (_bundled_py if os.path.isfile(_bundled_py)
+          else (shutil.which("python") or shutil.which("py") or "python"))
+else:
+    PY = sys.executable
+NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
+
+TASKS = [
+    ("签到", "aq_sign_http.py"),
+    ("刷新商店", "aq_refresh_shop.py"),
+    ("领取任务", "aq_tasks.py"),
+    ("活跃度奖励", "aq_week_rewards.py"),
+]
+
+
+def _read_version():
+    try:
+        with open(os.path.join(BASE_DIR, "version.json"), encoding="utf-8") as f:
+            return str(json.load(f).get("version") or "1.2.0")
+    except Exception:
+        return "1.2.0"
+
+
+APP_VERSION = _read_version()
+
+
+def resource_path(name):
+    if getattr(sys, "frozen", False):
+        return os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(sys.executable)), name)
+    return os.path.join(BASE_DIR, "app", name)
+
+
+# ------------------------------------------------------------------ 配置
+# ★ 主线程（设置窗/换肤/勾开机）和后台线程（启动清日志写 log_clean_last、
+#   更新检查写 update_last_check）都会读改写 settings.json；没有锁时后写的会把
+#   先写的改动整个盖掉（丢设置）。用可重入锁把「读-合并-写」串起来。
+_SETTINGS_LOCK = threading.RLock()
+
+
+def settings_path():
+    return os.path.join(CONFIG_DIR, "settings.json")
+
+
+def write_json_atomic(path, data, indent=2):
+    """先写 .tmp 再 os.replace 原子替换：写到一半被杀/断电不会留下半截 JSON，
+    也不会让并发读到的其它进程/线程读到残缺文件。目标被占用时短暂重试，最后退回直接写。"""
+    tmp = path + ".tmp"
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=indent)
+    except Exception:
+        try:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+        except Exception:
+            pass
+        return False
+    for _ in range(5):
+        try:
+            os.replace(tmp, path)
+            return True
+        except PermissionError:
+            time.sleep(0.04)
+        except Exception:
+            break
+    ok = False
+    try:
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=indent)
+        ok = True
+    except Exception:
+        ok = False
+    try:
+        os.remove(tmp)
+    except Exception:
+        pass
+    return ok
+
+
+def load_settings():
+    try:
+        with _SETTINGS_LOCK:
+            with open(settings_path(), encoding="utf-8") as f:
+                d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
+
+def save_settings(patch=None):
+    """读取-合并-写回，保留所有旧键（旧版 Tk 程序共用同一份 settings.json）。"""
+    try:
+        with _SETTINGS_LOCK:
+            d = load_settings()
+            if patch:
+                d.update(patch)
+            d["saved_at"] = time.strftime("%Y-%m-%d %H:%M:%S")
+            try:
+                os.makedirs(CONFIG_DIR, exist_ok=True)
+                write_json_atomic(settings_path(), d, indent=2)
+            except Exception:
+                pass
+            return d
+    except Exception:
+        return {}
+
+
+def current_theme_id():
+    d = load_settings()
+    tid = str(d.get("theme_id") or "")
+    if tid == theme.CUSTOM_ID:
+        return theme.CUSTOM_ID
+    if tid in theme.THEMES:
+        return tid
+    lg = str(d.get("last_glass_theme") or "")
+    if lg in theme.THEMES:
+        return lg
+    return theme.DEFAULT_ID
+
+
+def save_theme_id(tid):
+    tid = theme.normalize(tid)
+    if tid == theme.CUSTOM_ID:
+        save_settings({"theme_id": theme.CUSTOM_ID})
+    else:
+        save_settings({"theme_id": tid, "last_glass_theme": tid})
+    return tid
+
+
+# ------------------------------------------------------------------ 自定义三色主题
+def load_custom_cfg():
+    """settings.json 的 custom_theme（与旧 Tk 版兼容），缺省/损坏时用默认三色。"""
+    return theme.custom_cfg(load_settings().get("custom_theme"))
+
+
+def save_custom_theme(cfg, apply=True):
+    """保存自定义三色；apply=True 同时把 theme_id 切到 custom。"""
+    c = theme.custom_cfg(cfg)
+    patch = {"custom_theme": c}
+    if apply:
+        patch["theme_id"] = theme.CUSTOM_ID
+    save_settings(patch)
+    theme.register_custom(c)
+    return c
+
+
+def load_custom_schemes():
+    d = load_settings().get("custom_schemes")
+    out = []
+    if isinstance(d, list):
+        for it in d:
+            if isinstance(it, dict) and it.get("accent"):
+                out.append(theme.custom_cfg(it))
+    return out
+
+
+def save_custom_scheme(name, cfg):
+    """同名覆盖，否则追加；返回更新后的方案列表。"""
+    c = theme.custom_cfg(cfg)
+    c["name"] = (name or "").strip() or "我的方案"
+    schemes = [x for x in load_custom_schemes() if x.get("name") != c["name"]]
+    schemes.append(c)
+    save_settings({"custom_schemes": schemes})
+    return schemes
+
+
+def delete_custom_scheme(name):
+    schemes = [x for x in load_custom_schemes() if x.get("name") != name]
+    save_settings({"custom_schemes": schemes})
+    return schemes
+
+
+def run_steps_setting():
+    d = load_settings()
+    steps = d.get("run_steps")
+    if not isinstance(steps, list) or not steps:
+        return [lbl for lbl, _sc in TASKS]
+    return [lbl for lbl, _sc in TASKS if lbl in steps]
+
+
+# ------------------------------------------------------------------ 账号
+def account_files():
+    try:
+        for t in glob.glob(os.path.join(CONFIG_DIR, "aq_cookie__tmp_*.json")):
+            if time.time() - os.path.getmtime(t) > 3600:
+                os.remove(t)
+    except Exception:
+        pass
+    return sorted(f for f in glob.glob(os.path.join(CONFIG_DIR, "aq_cookie*.json"))
+                  if "_tmp_" not in os.path.basename(f))
+
+
+def account_label(path):
+    """备注名 > 角色名 > openid 前 8 位。"""
+    try:
+        with open(path, encoding="utf-8") as f:
+            cfg = json.load(f)
+    except Exception:
+        return os.path.basename(path)
+    alias = str(cfg.get("alias") or "").strip()
+    nick = str(cfg.get("nick") or "").strip()
+    acc = str(cfg.get("account") or os.path.splitext(os.path.basename(path))[0])
+    short_id = acc.replace("aq_cookie_", "")
+    if alias:
+        return "%s（%s）" % (alias, short_id)
+    if nick:
+        return "%s（%s）" % (nick, short_id)
+    return short_id
+
+
+def auto_backup_config():
+    """每次读账号前把 config 里的 json 备份到 backup/config-auto-<日期>/（同旧 Tk 版）。"""
+    try:
+        import datetime as _dt
+        if not os.path.isdir(CONFIG_DIR):
+            return
+        files = [f for f in os.listdir(CONFIG_DIR) if f.endswith(".json")]
+        if not files:
+            return
+        dst = os.path.join(BASE_DIR, "backup", "config-auto-%s" % _dt.date.today().isoformat())
+        os.makedirs(dst, exist_ok=True)
+        for f in files:
+            s1, s2 = os.path.join(CONFIG_DIR, f), os.path.join(dst, f)
+            try:
+                if (not os.path.exists(s2)) or os.path.getsize(s1) != os.path.getsize(s2):
+                    shutil.copy2(s1, s2)
+            except Exception:
+                pass
+    except Exception:
+        pass
+
+
+def load_accounts():
+    try:
+        auto_backup_config()
+    except Exception:
+        pass
+    files = account_files()
+    return [{"path": f, "name": account_label(f), "file": os.path.basename(f)} for f in files]
+
+
+def _safe_file_tag(s, limit=24):
+    """把备注名压成能进文件名的短标签（去掉非法字符/首尾空白）。"""
+    s = re.sub(r'[\\/:*?"<>|\r\n\t]', "", str(s or "")).strip()
+    s = re.sub(r"\s+", " ", s)
+    return s[:limit].strip()
+
+
+def rename_account(path, alias):
+    """改备注名：写进 cfg.alias，并把备注名同步进配置文件名，
+    这样在 config 目录的「配置列表」里也能一眼认出哪个文件是哪个号。
+
+    文件名规则：有备注 → aq_cookie_<备注>_<账号ID>.json；清空备注 → aq_cookie_<账号ID>.json。
+    账号ID（cfg.account）保持不变，openid/商店缓存/提醒状态都不受影响。
+    """
+    try:
+        with open(path, encoding="utf-8") as f:
+            cfg = json.load(f)
+        alias = (alias or "").strip()
+        cfg["alias"] = alias
+        base_id = str(cfg.get("account") or
+                      os.path.splitext(os.path.basename(path))[0].replace("aq_cookie_", ""))
+        tag = _safe_file_tag(alias)
+        new_name = ("aq_cookie_%s_%s.json" % (tag, base_id)) if tag else ("aq_cookie_%s.json" % base_id)
+        new_path = os.path.join(os.path.dirname(path), new_name)
+        if not write_json_atomic(path, cfg, indent=2):
+            return False, "写入失败"
+        if os.path.abspath(new_path) != os.path.abspath(path):
+            if os.path.exists(new_path):
+                # 同名冲突：别名已写入，但不动文件名（避免覆盖别人的配置）
+                return True, "%s（已有同名配置，文件名保持不变）" % os.path.basename(path)
+            try:
+                os.replace(path, new_path)
+            except Exception as e:
+                return False, "别名已写入，但改文件名失败：%r" % (e,)
+        return True, os.path.basename(new_path)
+    except Exception as e:
+        return False, repr(e)
+
+
+def delete_account(path):
+    """删除前备份到 config/_deleted/，返回 (ok, 备份文件名或错误)。"""
+    try:
+        bak_dir = os.path.join(CONFIG_DIR, "_deleted")
+        os.makedirs(bak_dir, exist_ok=True)
+        stamp = time.strftime("%Y%m%d-%H%M%S")
+        bak = os.path.join(bak_dir, "%s.%s.bak" % (os.path.splitext(os.path.basename(path))[0], stamp))
+        shutil.copy2(path, bak)
+        os.remove(path)
+        return True, os.path.basename(bak)
+    except Exception as e:
+        return False, repr(e)
+
+
+def cfg_openid(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            cfg = json.load(f)
+        m = re.search(r"openid=([0-9A-Za-z]+)", str(cfg.get("cookie") or ""))
+        return m.group(1) if m else None
+    except Exception:
+        return None
+
+
+# ------------------------------------------------------------------ 子进程 / 工具
+def tool_env():
+    env = dict(os.environ)
+    env["PYTHONIOENCODING"] = "utf-8"
+    return env
+
+
+def popen_tool(args, cwd=None):
+    return subprocess.Popen(
+        [PY, "-u"] + list(args),
+        cwd=cwd or TOOLS,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        creationflags=NO_WINDOW,
+        env=tool_env(),
+    )
+
+
+def run_tool_json(args, timeout=90):
+    """同步跑工具脚本并取最后一条 JSON 行（只应在后台线程调用）。"""
+    try:
+        r = subprocess.run([PY] + list(args), cwd=TOOLS, capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=timeout,
+                           creationflags=NO_WINDOW, env=tool_env())
+        for line in reversed((r.stdout or "").strip().splitlines()):
+            line = line.strip()
+            if line.startswith("{"):
+                try:
+                    obj = json.loads(line)
+                except Exception:
+                    continue
+                # 只接受 JSON 对象：脚本偶尔会打出 JSON 数组/字符串，交给界面 .get() 会崩
+                if isinstance(obj, dict):
+                    return obj
+    except Exception:
+        pass
+    return None
+
+
+def check_cookies():
+    return run_tool_json([os.path.join(TOOLS, "aq_check_cookie.py"), "--json"], timeout=120)
+
+
+def mark_full_done(ok):
+    try:
+        tool = os.path.join(TOOLS, "aq_boot_auto.py")
+        if not os.path.exists(tool):
+            return False
+        args = [tool, "--mark-full"] + ([] if ok else ["--fail"])
+        r = subprocess.run([PY] + args, capture_output=True, timeout=60,
+                           creationflags=NO_WINDOW, env=tool_env())
+        return r.returncode == 0
+    except Exception:
+        return False
+
+
+# ------------------------------------------------------------------ 商店钥匙提醒（移植自 Tk 版）
+def _shop_key_state_path():
+    # 每次按当前 ASSETS 拼路径（不写死模块常量：测试/换目录时能跟着走）
+    return os.path.join(ASSETS, "shop_cache", "key_alert_state.json")
+
+
+def shop_cache_path(openid):
+    d = os.path.join(ASSETS, "shop_cache")
+    os.makedirs(d, exist_ok=True)
+    return os.path.join(d, "%s.json" % (openid or "default"))
+
+
+# ------------------------------------------------------------------ 物品名称修正表
+# 官方静态资料里少量物品只给代号（如 AMB17 / RPK16），或旧缓存里的名字和游戏内不一致。
+# 统一在这里「按 ID / 按原名」补正；用户可在 config/item_name_aliases.json 里自行追加覆盖。
+_NAME_ALIASES = None
+_NAME_ALIAS_LOCK = threading.Lock()
+_NAME_ALIAS_BUILTIN = {
+    "891019801": "AMB-17突击步枪",
+    "801050101": "RPK16轻机枪",
+    "AMB17": "AMB-17突击步枪",
+    "RPK16": "RPK16轻机枪",
+}
+
+
+def name_aliases():
+    """返回 {ID 或 原名: 修正后的名字}；内置缺省 + assets 表 + config 用户表（config 优先）。"""
+    global _NAME_ALIASES
+    with _NAME_ALIAS_LOCK:
+        if _NAME_ALIASES is not None:
+            return _NAME_ALIASES
+        m = dict(_NAME_ALIAS_BUILTIN)
+        for p in (os.path.join(ASSETS, "itemdb", "name_aliases.json"),
+                  os.path.join(CONFIG_DIR, "item_name_aliases.json")):
+            try:
+                if not os.path.exists(p):
+                    continue
+                d = json.load(open(p, encoding="utf-8"))
+                if isinstance(d, dict):
+                    for k, v in d.items():
+                        if str(k).strip() and isinstance(v, str) and v.strip():
+                            m[str(k).strip()] = v.strip()
+            except Exception:
+                pass
+        _NAME_ALIASES = m
+        return m
+
+
+def fix_item_name(name, iid=None):
+    """按修正表把显示名换成正确名字（找不到就原样返回）。"""
+    try:
+        m = name_aliases()
+        if not m:
+            return name
+        if iid is not None:
+            v = m.get(str(iid))
+            if isinstance(v, str) and v.strip():
+                return v.strip()
+        key = str(name or "").strip().lstrip("?")   # 兜底名字可能带不可信前缀 "?"
+        v = m.get(key)
+        if isinstance(v, str) and v.strip():
+            return v.strip()
+    except Exception:
+        pass
+    return name
+
+
+def shop_key_items(trades):
+    out = []
+    for t in (trades or []):
+        if not isinstance(t, dict):
+            continue
+        nm = str(t.get("sell_name") or "").strip()
+        if not nm:
+            nm = prop_name(t.get("sell_id")) or ""
+        nm = fix_item_name(nm, t.get("sell_id"))
+        if "钥匙" not in nm:
+            continue
+        remain, limit = t.get("remain"), t.get("limit")
+        out.append({"id": t.get("sell_id"), "name": nm, "num": t.get("sell_num"),
+                    "remain": remain, "limit": limit,
+                    "sold": remain is not None and remain == 0})
+    return out
+
+
+def shop_key_sig(items):
+    parts = ["%s:%s:%s:%s" % (i.get("id") or i.get("name"), i.get("num"),
+                               i.get("remain"), i.get("limit")) for i in (items or [])]
+    return "|".join(sorted(parts))
+
+
+def shop_key_already_notified(openid, sig):
+    try:
+        data = json.load(open(_shop_key_state_path(), encoding="utf-8"))
+        rec = (data or {}).get(str(openid or "default")) or {}
+        return rec.get("sig") == sig and rec.get("date") == time.strftime("%Y-%m-%d")
+    except Exception:
+        return False
+
+
+def shop_key_mark_notified(openid, sig):
+    try:
+        p = _shop_key_state_path()
+        d = {}
+        if os.path.exists(p):
+            try:
+                d = json.load(open(p, encoding="utf-8")) or {}
+            except Exception:
+                d = {}
+        if not isinstance(d, dict):
+            d = {}
+        d[str(openid or "default")] = {"sig": sig, "date": time.strftime("%Y-%m-%d"),
+                                       "at": time.strftime("%Y-%m-%d %H:%M:%S")}
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        write_json_atomic(p, d, indent=None)
+    except Exception:
+        pass
+
+
+def check_shop_keys(path=None, mark=True, timeout=90):
+    """查商店里有没有刷出钥匙（后台线程调用）→ 返回 keys 列表或 None（所有账号都查不到数据）。
+
+    ★ 修复：以前只取第一个有数据的账号就 break，第二/第三个账号刷出钥匙永远检测不到
+      （用户反馈从没见过钥匙提示就是这个原因）。
+      现在逐个账号查询并各自按 openid+签名去重：同一账号同一批钥匙当天只提醒一次，
+      不同账号刷出钥匙各自提醒；返回的每项带 account（账号显示名）。
+    ★ mark=False：只「看一眼」不消耗当天提醒状态（给 --bootrun 的完成通知用），
+      这样通知里报过钥匙后，主界面的钥匙弹窗仍能正常弹。
+    """
+    files = [path] if path else account_files()
+    out = []
+    any_ok = False
+    for f in files:
+        data = run_tool_json([os.path.join(TOOLS, "aq_shop_view.py"), f, "--json"], timeout=timeout)
+        if not isinstance(data, dict):
+            continue
+        any_ok = True
+        keys = shop_key_items(data.get("trades") or [])
+        if not keys:
+            continue
+        oid = cfg_openid(f)
+        sig = shop_key_sig(keys)
+        if mark:
+            try:
+                if shop_key_already_notified(oid, sig):
+                    continue
+            except Exception:
+                pass
+            try:
+                shop_key_mark_notified(oid, sig)
+            except Exception:
+                pass
+        label = account_label(f)
+        for k in keys:
+            kk = dict(k)
+            kk["account"] = label
+            out.append(kk)
+    if not any_ok:
+        return None
+    return out
+
+
+# ------------------------------------------------------------------ 日志清理（保底实现，沿用 Tk 版口径）
+def _norm_days(v, default=30):
+    try:
+        n = int(str(v).strip())
+    except Exception:
+        return default
+    if n < 1:
+        return 1
+    if n > 3650:
+        return 3650
+    return n
+
+
+_LOG_KEEP_ALWAYS = ("run_history.json", "cookie_status.json")
+_LOG_DATE_RE = re.compile(r"(20\d{2})(\d{2})(\d{2})")
+
+
+def _log_file_date(name, path):
+    m = _LOG_DATE_RE.search(name)
+    if m:
+        try:
+            import datetime as _dt
+            return _dt.date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+        except Exception:
+            pass
+    try:
+        import datetime as _dt
+        return _dt.date.fromtimestamp(os.path.getmtime(path))
+    except Exception:
+        return None
+
+
+def clean_old_logs(keep_days=None, force=False, quiet=False):
+    """清掉超过保留期的日志；返回删除数量。
+
+    force=True 无视「距上次清理是否够 N 天」（手动立即清理用）。
+    ★ 修复：旧版 Qt 移植时把 quiet 当成「不写 log_clean_last」，导致启动自动清理
+      每回都重跑；且周期判断错写成「今天清过就跳过」。现按旧 Tk 版语义：
+      按 log_clean_every_days 周期判断，无论删没删到都记一次清理时间。
+    """
+    import datetime as _dt
+    d = load_settings()
+    if keep_days is None:
+        keep_days = _norm_days(d.get("log_keep_days"), 30)
+    keep_days = _norm_days(keep_days, 30)
+    every = _norm_days(d.get("log_clean_every_days"), 30)
+    last = str(d.get("log_clean_last") or "")
+    today = _dt.date.today()
+    if not force and last:
+        try:
+            y, mo, dd = (int(x) for x in last.split("-"))
+            if (today - _dt.date(y, mo, dd)).days < every:
+                return 0
+        except Exception:
+            pass
+    if not os.path.isdir(LOG_DIR):
+        return 0
+    cutoff = today - _dt.timedelta(days=keep_days)
+    removed = 0
+    for name in sorted(os.listdir(LOG_DIR)):
+        if name in _LOG_KEEP_ALWAYS:
+            continue
+        p = os.path.join(LOG_DIR, name)
+        if not os.path.isfile(p) or not name.lower().endswith((".log", ".txt")):
+            continue
+        day = _log_file_date(name, p)
+        if day is None or day >= cutoff:
+            continue
+        try:
+            os.remove(p)
+            removed += 1
+        except Exception:
+            pass
+    # 无论删没删到都记一轮清理时间（避免每次启动都扫）
+    try:
+        save_settings({"log_clean_last": today.strftime("%Y-%m-%d")})
+    except Exception:
+        pass
+    return removed
+
+
+# ------------------------------------------------------------------ 开机自启 / 开机静默跑（移植自 Tk 版）
+RUN_SUBKEY = "Software" + chr(92) + "Microsoft" + chr(92) + "Windows" + chr(92) + "CurrentVersion" + chr(92) + "Run"
+BOOTRUN_VALUE = "AQ_DailySign_BootRun"
+GUI_VALUE = "AQ_DailySign_GUI"
+
+
+def _entry_script():
+    return os.path.join(BASE_DIR, "app_qt", "main.py")
+
+
+def launch_cmd(flag=""):
+    """返回 (exe, args)：Run 键/计划任务/命令行启动本 Qt 版程序的命令。"""
+    if getattr(sys, "frozen", False):
+        exe = sys.executable
+        args = flag
+    else:
+        exe = PY or "python"
+        args = '"%s"%s' % (_entry_script(), (" " + flag) if flag else "")
+    return exe, args
+
+
+def _reg_get(name):
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_SUBKEY, 0, winreg.KEY_READ) as key:
+            try:
+                winreg.QueryValueEx(key, name)
+                return True
+            except FileNotFoundError:
+                return False
+    except Exception:
+        return False
+
+
+def _reg_get_value(name):
+    """读 Run 键里存的命令行（用来判断旧命令要不要补 --src= 标记）。"""
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_SUBKEY, 0, winreg.KEY_READ) as key:
+            v, _ = winreg.QueryValueEx(key, name)
+            return str(v or "")
+    except Exception:
+        return ""
+
+
+def _reg_set(name, want, value=""):
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_SUBKEY, 0, winreg.KEY_SET_VALUE) as key:
+            if want:
+                winreg.SetValueEx(key, name, 0, winreg.REG_SZ, value)
+            else:
+                try:
+                    winreg.DeleteValue(key, name)
+                except FileNotFoundError:
+                    pass
+        return True
+    except Exception:
+        return False
+
+
+def is_autostart_on():
+    return _reg_get(GUI_VALUE)
+
+
+def set_autostart(want):
+    exe, args = launch_cmd("")
+    cmd = ('"%s" %s' % (exe, args)).strip()
+    ok = _reg_set(GUI_VALUE, want, cmd)
+    return ok, (("已开启开机自启动：" + cmd) if want else "已关闭开机自启动") if ok else "修改开机自启动失败"
+
+
+def has_bootrun_task():
+    return _reg_get(BOOTRUN_VALUE)
+
+
+def set_bootrun_task(want):
+    # --src=boot：让完成通知能明确写「开机跑完成」，而不是笼统的「后台跑完成」
+    exe, args = launch_cmd("--bootrun --src=boot")
+    cmd = ('"%s" %s' % (exe, args)).strip()
+    ok = _reg_set(BOOTRUN_VALUE, want, cmd)
+    return ok, (("已开启开机后自动跑一遍：" + cmd) if want else "已关闭开机后自动跑一遍") if ok else "操作开机自动跑失败"
+
+
+def bootrun_cmd_tag_ok():
+    """开机跑 Run 键是不是带 --src=boot 的新命令（旧命令需要自愈重写一次）。"""
+    return "--src=boot" in _reg_get_value(BOOTRUN_VALUE)
+
+
+# ------------------------------------------------------------------ 定时自动跑（Windows 计划任务）
+SCHED_TASK = "AQ_DailySign"
+SCHTASKS_EXE = os.path.join(os.environ.get("SystemRoot", r"C:/Windows"), "System32", "schtasks.exe")
+
+
+def norm_minutes(v, default=60):
+    try:
+        n = int(float(v))
+    except Exception:
+        return default
+    return max(5, min(1440, n))
+
+
+def norm_hhmm(v, default):
+    try:
+        s = str(v or "").strip().replace("：", ":")
+        hh, mm = s.split(":")
+        hh, mm = int(hh), int(mm)
+        if 0 <= hh <= 24 and 0 <= mm <= 59 and (hh < 24 or mm == 0):
+            return "%02d:%02d" % (hh, mm)
+    except Exception:
+        pass
+    return default
+
+
+def hhmm_min(s):
+    hh, mm = s.split(":")
+    return int(hh) * 60 + int(mm)
+
+
+def iso_dur(minutes):
+    h, m = divmod(int(minutes), 60)
+    if h and m:
+        return "PT%dH%dM" % (h, m)
+    if h:
+        return "PT%dH" % h
+    return "PT%dM" % m
+
+
+def _xml_escape(s):
+    return (str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            .replace('"', "&quot;"))
+
+
+def sched_build_xml(mode="default", start="08:00", end="23:00", interval=60, popup=False):
+    """按计划生成任务 XML；返回 (xml, desc) 或 (None, 错误原因)。"""
+    if mode == "default":
+        start, interval, dur = "12:30", 240, 480
+    else:
+        start = norm_hhmm(start, "08:00")
+        end = norm_hhmm(end, "23:00")
+        interval = norm_minutes(interval, 60)
+        dur = hhmm_min(end) - hhmm_min(start)
+        if dur <= 0:
+            return None, "结束时间要晚于开始时间（不支持跨午夜，请拆成两段或选白天）"
+        if dur < interval:
+            return None, "时间段比间隔还短，一次都跑不到；请把时间段拉长或间隔缩短"
+    exe, args = launch_cmd("--schedrun" if popup else "--bootrun --src=sched")
+    import datetime as _dt
+    off = time.strftime("%z")
+    off = (off[:3] + ":" + off[3:]) if len(off) == 5 else "+08:00"
+    sb = "%sT%s:00%s" % (_dt.date.today().isoformat(), start, off)
+    xml = (
+        '<?xml version="1.0" encoding="UTF-16"?>\n'
+        '<Task version="1.3" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">\n'
+        '  <RegistrationInfo><URI>\\%s</URI></RegistrationInfo>\n'
+        '  <Principals><Principal id="Author"><LogonType>InteractiveToken</LogonType>'
+        '<RunLevel>LeastPrivilege</RunLevel></Principal></Principals>\n'
+        '  <Settings>\n'
+        '    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>\n'
+        '    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>\n'
+        '    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>\n'
+        '    <StartWhenAvailable>true</StartWhenAvailable>\n'
+        '    <Enabled>true</Enabled>\n'
+        '    <UseUnifiedSchedulingEngine>true</UseUnifiedSchedulingEngine>\n'
+        '  </Settings>\n'
+        '  <Triggers><CalendarTrigger>\n'
+        '    <StartBoundary>%s</StartBoundary>\n'
+        '    <Repetition><Interval>%s</Interval><Duration>%s</Duration>'
+        '<StopAtDurationEnd>true</StopAtDurationEnd></Repetition>\n'
+        '    <ScheduleByDay><DaysInterval>1</DaysInterval></ScheduleByDay>\n'
+        '    <Enabled>true</Enabled>\n'
+        '  </CalendarTrigger></Triggers>\n'
+        '  <Actions Context="Author"><Exec>\n'
+        '    <Command>%s</Command>\n'
+        '    <Arguments>%s</Arguments>\n'
+        '  </Exec></Actions>\n'
+        '</Task>\n'
+    ) % (SCHED_TASK, sb, iso_dur(interval), iso_dur(dur),
+         _xml_escape(exe), _xml_escape(args))
+    last = hhmm_min(start) + dur
+    desc = "每天 %s 起每 %d 分钟，到 %02d:%02d（%s）" % (
+        start, interval, last // 60, last % 60, "弹窗跑" if popup else "静默跑")
+    return xml, desc
+
+
+def schtasks(args, timeout=60):
+    def _dec(b):
+        if not b:
+            return ""
+        if b[:2] in (b"\xff\xfe", b"\xfe\xff"):
+            return b.decode("utf-16", "replace")
+        return b.decode("gbk", "replace")
+    try:
+        r = subprocess.run([SCHTASKS_EXE] + args, capture_output=True, timeout=timeout,
+                           creationflags=NO_WINDOW)
+        return r.returncode == 0, (_dec(r.stdout) + _dec(r.stderr)).strip()
+    except Exception as e:
+        return False, repr(e)
+
+
+def sched_query_xml():
+    # 查询给设置窗/启动自愈在 UI 线程同步调用：超时压短（20s），别让 schtasks 卡死界面
+    ok, out = schtasks(["/Query", "/TN", SCHED_TASK, "/XML"], timeout=20)
+    return out if ok and "<Task" in out else None
+
+
+def sched_apply(mode="default", start="08:00", end="23:00", interval=60, popup=False):
+    """把当前模式落到计划任务，返回 (ok, 说明)。"""
+    if mode == "off":
+        if sched_query_xml() is None:
+            return True, "定时跑：关（任务本来就不在）"
+        ok, out = schtasks(["/Change", "/TN", SCHED_TASK, "/DISABLE"])
+        if ok:
+            return True, "⏸ 定时跑已停用（任务保留，随时可再开）"
+        return False, "❌ 停用计划任务失败：%s" % out[:200]
+    xml, desc = sched_build_xml(mode, start, end, interval, popup)
+    if xml is None:
+        return False, desc
+    tmp = os.path.join(LOG_DIR, "_sched_task.xml")
+    try:
+        os.makedirs(LOG_DIR, exist_ok=True)
+        with open(tmp, "w", encoding="utf-16") as f:
+            f.write(xml)
+    except Exception as e:
+        return False, "❌ 写任务 XML 失败：%r" % (e,)
+    ok, out = schtasks(["/Create", "/TN", SCHED_TASK, "/XML", tmp, "/F"])
+    try:
+        os.remove(tmp)
+    except Exception:
+        pass
+    if ok:
+        return True, "✅ 定时跑已设置：%s" % desc
+    return False, "❌ 建计划任务失败：%s" % out[:200]
+
+
+def sched_status_text():
+    xml = sched_query_xml()
+    if xml is None:
+        return "当前没有定时任务"
+    if "<Enabled>false</Enabled>" in xml:
+        return "任务已停用"
+    rep = re.search(r"<Repetition>(.*?)</Repetition>", xml, re.S)
+    blk = rep.group(1) if rep else xml
+    m = re.search(r"<StartBoundary>([^<]+)</StartBoundary>", xml)
+    mi = re.search(r"<Interval>([^<]+)</Interval>", blk)
+    md = re.search(r"<Duration>([^<]+)</Duration>", blk)
+    act = "弹窗跑" if "--schedrun" in xml else "静默跑"
+    st = m.group(1)[11:16] if m else "?"
+    return "每天 %s 起 · 间隔 %s · 持续 %s · %s" % (
+        st, mi.group(1) if mi else "?", md.group(1) if md else "?", act)
+
+
+# ------------------------------------------------------------------ 版本与更新
+def ver_tuple(s):
+    """'v1.2.3' / '1.2' / '1.2.3-beta' / '1.2.0.1' → 元组；尾部 0 去掉（1.2 == 1.2.0）。
+
+    ★ 旧正则只抓 3 段：'1.2.0.1' 会被当成 (1,2) 跟 '1.2.0' 相等；改成抓任意多段数字。
+    """
+    m = re.search(r"\d+(?:\.\d+)*", str(s or ""))
+    if not m:
+        return ()
+    t = tuple(int(x) for x in m.group(0).split("."))
+    while len(t) > 1 and t[-1] == 0:
+        t = t[:-1]
+    return t
+
+
+def update_url():
+    return str(load_settings().get("update_url") or "").strip()
+
+
+def fetch_update_info(url=None):
+    """拉 version.json 并解析，返回 (info_dict, err)。阻塞，调用方放线程里。"""
+    url = url or update_url()
+    if not url:
+        return None, "还没填更新地址"
+    try:
+        import urllib.request
+        req = urllib.request.Request(url, headers={"User-Agent": "AQHelper/%s" % APP_VERSION})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            raw = r.read(262144).decode("utf-8", "replace")
+        d = json.loads(raw)
+        if isinstance(d, dict) and "version" not in d and isinstance(d.get("data"), dict):
+            d = d["data"]
+        if not isinstance(d, dict) or not d.get("version"):
+            raise ValueError("version.json 里没有 version 字段")
+        return d, None
+    except Exception as e:
+        return None, e
+
+
+def download_update(url, dest, progress=None, timeout=120):
+    """流式下载更新包到 dest（先写 .part 再原子改名），返回 (ok, err, size)。
+
+    progress(done_bytes, total_bytes) 可选回调（total 可能为 0=未知）。
+    """
+    import urllib.request
+    tmp = dest + ".part"
+    try:
+        os.makedirs(os.path.dirname(dest) or ".", exist_ok=True)
+        req = urllib.request.Request(url, headers={"User-Agent": "AQHelper/%s" % APP_VERSION})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            total = 0
+            try:
+                total = int(r.headers.get("Content-Length") or 0)
+            except Exception:
+                total = 0
+            done = 0
+            with open(tmp, "wb") as f:
+                while True:
+                    chunk = r.read(65536)
+                    if not chunk:
+                        break
+                    f.write(chunk)
+                    done += len(chunk)
+                    if progress:
+                        try:
+                            progress(done, total)
+                        except Exception:
+                            pass
+        if done <= 0:
+            raise ValueError("下载内容为空")
+        os.replace(tmp, dest)
+        return True, "", done
+    except Exception as e:
+        try:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+        except Exception:
+            pass
+        return False, repr(e), 0
+
+
+def write_apply_bat(new_exe, target_exe, pid, relaunch_args=""):
+    """写一个 _apply_update.bat：等旧进程退出 → 覆盖 exe → 重启 → 自删。返回 bat 路径。"""
+    bat = os.path.join(os.path.dirname(target_exe) or ".", "_apply_update.bat")
+    script = (
+        "@echo off\r\n"
+        "setlocal\r\n"
+        ":wait\r\n"
+        'tasklist /FI "PID eq %d" 2>nul | find "%d" >nul\r\n' % (pid, pid) +
+        "if not errorlevel 1 (\r\n"
+        "  timeout /t 1 /nobreak >nul\r\n"
+        "  goto wait\r\n"
+        ")\r\n"
+        'copy /Y "%s" "%s" >nul\r\n' % (new_exe, target_exe) +
+        'del /F /Q "%s" >nul 2>nul\r\n' % new_exe +
+        'start "" "%s" %s\r\n' % (target_exe, relaunch_args) +
+        'del /F /Q "%~f0" >nul 2>nul\r\n'
+    )
+    with open(bat, "w", encoding="gbk", errors="replace") as f:
+        f.write(script)
+    return bat
+
+
+def apply_update_and_restart(new_exe, relaunch_args=""):
+    """frozen 模式：写 bat 并拉起它，然后调用方退出进程让 bat 完成替换+重启。"""
+    target = sys.executable
+    bat = write_apply_bat(new_exe, target, os.getpid(), relaunch_args)
+    subprocess.Popen(["cmd.exe", "/c", bat], creationflags=NO_WINDOW,
+                     close_fds=True)
+    return bat
+
+
+def update_status_text():
+    d = load_settings()
+    last = str(d.get("update_last_check") or "").strip()
+    skip = str(d.get("update_skip_version") or "").strip()
+    s = "当前 v%s" % APP_VERSION
+    s += (" · 上次检查 %s" % last[5:16]) if last else " · 还没检查过"
+    if skip:
+        s += " · 已跳过 v%s" % skip
+    return s
+
+
+# ------------------------------------------------------------------ 商店缓存 / 物品名 / 抓包辅助
+_PROP_NAMES = None
+
+
+def prop_name(iid):
+    global _PROP_NAMES
+    if not iid:
+        return None
+    if _PROP_NAMES is None:
+        _PROP_NAMES = {}
+        try:
+            p = os.path.join(ASSETS, "itemdb", "id_name_map.json")
+            if os.path.exists(p):
+                _PROP_NAMES = json.load(open(p, encoding="utf-8")) or {}
+        except Exception:
+            _PROP_NAMES = {}
+    v = _PROP_NAMES.get(str(iid))
+    nm = v.get("name") if isinstance(v, dict) else (v if isinstance(v, str) else None)
+    return fix_item_name(nm, iid) if nm else None
+
+
+def prop_desc(iid):
+    """物品描述（id_name_map.json 的 desc 字段），查不到给 ""。"""
+    if not iid:
+        return ""
+    if _PROP_NAMES is None:
+        prop_name(iid)      # 顺带加载缓存
+    v = _PROP_NAMES.get(str(iid))
+    if isinstance(v, dict):
+        return str(v.get("desc") or "")
+    return ""
+
+
+def shop_stock_text(remain, total):
+    """库存文案，与小程序详情面板同口径：>=70% 非常充足 / >30% 较为充足 / >0 即将售罄 / 0 已售罄。"""
+    try:
+        remain = int(remain)
+        total = int(total)
+    except Exception:
+        return "非常充足"
+    if total <= 0:
+        return "非常充足"
+    if remain <= 0:
+        return "已售罄"
+    r = remain / float(total)
+    if r >= 0.7:
+        return "非常充足"
+    if r > 0.3:
+        return "较为充足"
+    return "即将售罄"
+
+
+def shop_goods_prices(path, ids, timeout=40):
+    """查一批物品的当前市场最低总价（Shop.FindShopGoodsInfo）。
+
+    ids = [{"item_id": ID, "num": 数量}, ...]；返回 {ID(str): 价格(int)} 或 None（失败）。
+    返回值已按 num 计总价，直接相加就是「所需物当前市场最低价」。
+    """
+    if not path or not ids:
+        return None
+    data = run_tool_json([os.path.join(TOOLS, "aq_shop_price.py"), os.path.abspath(path),
+                          "--ids", json.dumps(ids, ensure_ascii=False)], timeout=timeout)
+    if not isinstance(data, dict) or not data.get("ok"):
+        return None
+    prices = data.get("item_price_datas") or {}
+    out = {}
+    for k, v in prices.items():
+        try:
+            out[str(k)] = int(v)
+        except Exception:
+            pass
+    return out
+
+
+def shop_cache_read(openid):
+    try:
+        p = shop_cache_path(openid)
+        if not os.path.exists(p):
+            return None, None, None
+        d = json.load(open(p, encoding="utf-8"))
+        if not isinstance(d, dict):
+            return None, None, None
+        data = d.get("data")
+        if data is not None and not isinstance(data, dict):
+            data = None
+        return data, d.get("date"), d.get("saved_at")
+    except Exception:
+        return None, None, None
+
+
+# ------------------------------------------------------------------ 提示设置（4 类提示 / 后台跑通知）
+def tip_shop_key_enabled():
+    """提示 1：每日商店手动刷新出钥匙时，在「商店商品」窗口里提示（横幅 + 刷新成功提示里带钥匙名）。默认开。"""
+    return bool(load_settings().get("tip_shop_key", True))
+
+
+def tip_key_popup_enabled():
+    """提示 2：一键全自动 / 刷新商店检测到账号有钥匙时，弹窗提醒是什么钥匙。默认开。"""
+    return bool(load_settings().get("tip_key_popup", True))
+
+
+def topmost_mode():
+    """窗口置顶策略：\"off\"（默认不置顶）/ \"force\"（强制置顶，压住游戏加加等 topmost 悬浮窗）。"""
+    v = str(load_settings().get("window_topmost") or "off").strip().lower()
+    return v if v in ("off", "force") else "off"
+
+
+# ---- Windows 风格自绘通知（右下角）：停留秒数默认 7 秒
+WIN_TOAST_SEC_DEF = 7
+WIN_TOAST_SEC_MIN, WIN_TOAST_SEC_MAX = 1, 120
+
+
+def win_toast_sec():
+    return norm_ios_toast_sec(load_settings().get("win_toast_sec", WIN_TOAST_SEC_DEF))
+
+
+def bootrun_notify_style():
+    """提示 3/4：后台/开机静默跑完成通知的样式 —— "win"（Windows 系统通知，默认）/ "ios"（iOS 顶部大通知）/ "off"。"""
+    v = str(load_settings().get("bootrun_notify") or "win").strip().lower()
+    return v if v in ("win", "ios", "off") else "win"
+
+
+# ---- iOS 顶部大通知：尺寸 / 停留时间（默认 480×92、停 7 秒；设置窗可自由调）
+IOS_TOAST_W_DEF, IOS_TOAST_H_DEF, IOS_TOAST_SEC_DEF = 480, 92, 7
+IOS_TOAST_W_MIN, IOS_TOAST_W_MAX = 300, 1600
+IOS_TOAST_H_MIN, IOS_TOAST_H_MAX = 64, 400
+IOS_TOAST_SEC_MIN, IOS_TOAST_SEC_MAX = 1, 120
+
+
+def _clamp_int(v, lo, hi, default):
+    try:
+        if isinstance(v, bool):
+            raise ValueError("bool")
+        n = int(round(float(v)))
+        if n != n:          # NaN
+            raise ValueError("nan")
+    except Exception:
+        n = int(default)
+    return max(lo, min(hi, n))
+
+
+def norm_ios_toast_w(v):
+    return _clamp_int(v, IOS_TOAST_W_MIN, IOS_TOAST_W_MAX, IOS_TOAST_W_DEF)
+
+
+def norm_ios_toast_h(v):
+    return _clamp_int(v, IOS_TOAST_H_MIN, IOS_TOAST_H_MAX, IOS_TOAST_H_DEF)
+
+
+def norm_ios_toast_sec(v):
+    return _clamp_int(v, IOS_TOAST_SEC_MIN, IOS_TOAST_SEC_MAX, IOS_TOAST_SEC_DEF)
+
+
+def ios_toast_size():
+    """(宽, 高)：iOS 顶部通知尺寸（px），来自 settings 的 ios_toast_w / ios_toast_h。"""
+    st = load_settings()
+    return norm_ios_toast_w(st.get("ios_toast_w", IOS_TOAST_W_DEF)), \
+        norm_ios_toast_h(st.get("ios_toast_h", IOS_TOAST_H_DEF))
+
+
+def ios_toast_sec():
+    """iOS 顶部通知停留秒数（settings 的 ios_toast_sec，默认 7 秒，1~120）。"""
+    return norm_ios_toast_sec(load_settings().get("ios_toast_sec", IOS_TOAST_SEC_DEF))
+
+
+def ios_toast_hold_ms():
+    """iOS 顶部通知停留毫秒数（含淡出前展示时间）。"""
+    return int(ios_toast_sec()) * 1000
+
+
+def _toast_esc(x):
+    # PowerShell 单引号字符串转义（交给 CreateTextNode，XML 转义由它自己做）
+    return "'" + str(x).replace("'", "''") + "'"
+
+
+def get_foreground_window():
+    """当前前台窗口句柄（0=取不到）。用于弹通知后把焦点还给原来的窗口/游戏。"""
+    try:
+        import ctypes
+        u = ctypes.windll.user32
+        u.GetForegroundWindow.restype = ctypes.c_void_p
+        return int(u.GetForegroundWindow() or 0)
+    except Exception:
+        return 0
+
+
+def restore_foreground(hwnd):
+    """把前台窗口还给 hwnd（之前记录的前台窗口/游戏），避免弹通知后第一次点击只是抢回焦点。"""
+    try:
+        if not hwnd:
+            return False
+        import ctypes
+        u = ctypes.windll.user32
+        if get_foreground_window() == int(hwnd):
+            return True
+        u.SetForegroundWindow.argtypes = [ctypes.c_void_p]
+        u.SetForegroundWindow.restype = ctypes.c_bool
+        return bool(u.SetForegroundWindow(ctypes.c_void_p(int(hwnd))))
+    except Exception:
+        return False
+
+
+def foreground_is_fullscreen():
+    """前台窗口是否全屏（全屏游戏 / 全屏视频）：是的话通知不弹出来挡点击、不抢焦点。"""
+    try:
+        import ctypes
+        from ctypes import wintypes
+        u = ctypes.windll.user32
+        u.GetForegroundWindow.restype = ctypes.c_void_p
+        u.GetShellWindow.restype = ctypes.c_void_p
+        u.GetDesktopWindow.restype = ctypes.c_void_p
+        hwnd = int(u.GetForegroundWindow() or 0)
+        if not hwnd:
+            return False
+        if hwnd in (int(u.GetShellWindow() or 0), int(u.GetDesktopWindow() or 0)):
+            return False
+        pid = wintypes.DWORD(0)
+        u.GetWindowThreadProcessId(ctypes.c_void_p(hwnd), ctypes.byref(pid))
+        if pid.value == os.getpid():
+            return False
+        if not u.IsWindowVisible(ctypes.c_void_p(hwnd)) or u.IsIconic(ctypes.c_void_p(hwnd)):
+            return False
+        cls = ctypes.create_unicode_buffer(128)
+        u.GetClassNameW(ctypes.c_void_p(hwnd), cls, 128)
+        if cls.value in ("Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd",
+                         "Windows.UI.Core.CoreWindow"):
+            return False
+        rect = wintypes.RECT()
+        if not u.GetWindowRect(ctypes.c_void_p(hwnd), ctypes.byref(rect)):
+            return False
+
+        class _MONITORINFO(ctypes.Structure):
+            _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", wintypes.RECT),
+                        ("rcWork", wintypes.RECT), ("dwFlags", wintypes.DWORD)]
+
+        u.MonitorFromWindow.argtypes = [ctypes.c_void_p, wintypes.DWORD]
+        u.MonitorFromWindow.restype = ctypes.c_void_p
+        u.GetMonitorInfoW.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        u.GetMonitorInfoW.restype = wintypes.BOOL
+        mon = u.MonitorFromWindow(ctypes.c_void_p(hwnd), 2)      # MONITOR_DEFAULTTONEAREST
+        if not mon:
+            return False
+        mi = _MONITORINFO()
+        mi.cbSize = ctypes.sizeof(_MONITORINFO)
+        if not u.GetMonitorInfoW(ctypes.c_void_p(mon), ctypes.byref(mi)):
+            return False
+        mr = mi.rcMonitor
+        return (rect.left <= mr.left + 2 and rect.top <= mr.top + 2
+                and rect.right >= mr.right - 2 and rect.bottom >= mr.bottom - 2
+                and (rect.right - rect.left) >= (mr.right - mr.left) - 4
+                and (rect.bottom - rect.top) >= (mr.bottom - mr.top) - 4)
+    except Exception:
+        return False
+
+
+# ---- Windows 通知身份（让通知栏/弹窗显示「暗区突围无限小助手」+ 自己的头像，而不是 PowerShell）
+TOAST_AUMID = "AQDailySign.LiquidGlass.Helper"
+TOAST_DISPLAY_NAME = "暗区突围无限小助手"
+
+
+def toast_icon_path():
+    """通知头像用的 256×256 PNG（复制到 config/toast_icon.png 稳定路径，卸载/退出后通知栏也能取到图）。"""
+    src = resource_path("app_icon.png")
+    dst = os.path.join(CONFIG_DIR, "toast_icon.png")
+    try:
+        os.makedirs(CONFIG_DIR, exist_ok=True)
+        if os.path.exists(src):
+            try:
+                same = os.path.exists(dst) and os.path.getsize(dst) == os.path.getsize(src)
+            except Exception:
+                same = False
+            if not same:
+                shutil.copyfile(src, dst)
+    except Exception:
+        pass
+    if os.path.exists(dst):
+        return dst
+    return src if os.path.exists(src) else ""
+
+
+def ensure_toast_identity():
+    """在 HKCU 注册本程序的通知身份：AppUserModelId → DisplayName + IconUri（幂等）。
+
+    Windows 按 AUMID 在通知中心/弹窗里显示应用名和头像；不注册就只能借用 PowerShell 的身份。
+    """
+    try:
+        import winreg
+        icon = toast_icon_path()
+        sub = "Software\\Classes\\AppUserModelId\\" + TOAST_AUMID
+        with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, sub, 0, winreg.KEY_SET_VALUE) as k:
+            winreg.SetValueEx(k, "DisplayName", 0, winreg.REG_SZ, TOAST_DISPLAY_NAME)
+            if icon:
+                winreg.SetValueEx(k, "IconUri", 0, winreg.REG_SZ, icon)
+            try:
+                winreg.SetValueEx(k, "ShowInSettings", 0, winreg.REG_DWORD, 1)
+            except Exception:
+                pass
+        return True
+    except Exception:
+        return False
+
+
+TOAST_PROTOCOL = "aqhelper"
+
+
+def ensure_toast_protocol():
+    """注册自定义 URL 协议 aqhelper://，让「通知中心里点这条通知」能拉起本程序。
+
+    Win32 非打包应用没有 COM 激活器，用 protocol 激活是最稳的办法：
+    toast 带 activationType="protocol" launch="aqhelper://open"，点击时 Windows
+    调 HKCU\\Software\\Classes\\aqhelper\\shell\\open\\command 里的命令。
+    """
+    try:
+        import winreg
+        exe, args = launch_cmd("--from-toast")
+        cmd = ('"%s" %s' % (exe, args)).strip()
+        base = "Software\\Classes\\" + TOAST_PROTOCOL
+        with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, base, 0, winreg.KEY_SET_VALUE) as k:
+            winreg.SetValueEx(k, "", 0, winreg.REG_SZ, "URL:AQ Helper Protocol")
+            winreg.SetValueEx(k, "URL Protocol", 0, winreg.REG_SZ, "")
+        with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, base + "\\shell\\open\\command",
+                                0, winreg.KEY_SET_VALUE) as k:
+            winreg.SetValueEx(k, "", 0, winreg.REG_SZ, cmd)
+        return True
+    except Exception:
+        return False
+
+
+def _win_notify_icon_uri():
+    try:
+        from urllib.parse import quote
+        icon = toast_icon_path()
+        if not icon:
+            return ""
+        p = os.path.abspath(icon).replace("\\", "/")
+        if not p.startswith("/"):
+            p = "/" + p
+        return "file://" + quote(p, safe="/:")
+    except Exception:
+        return ""
+
+
+def send_windows_toast(title, body, timeout=25, quiet=None):
+    r"""发一条 Windows 系统通知（WinRT ToastGeneric，用本程序自己的 AUMID / 名称 / 头像）。
+
+    - 通知栏身份：HKCU\Software\Classes\AppUserModelId\<TOAST_AUMID> → DisplayName=暗区突围无限小助手、
+      IconUri=config\toast_icon.png；Xml 里再用 appLogoOverride 放同一张头像；
+    - 静音：XML 里带 <audio silent="true"/>，不响提示音；
+    - quiet（默认自动判断：前台是全屏游戏/视频）：SuppressPopup=true → 只静默进
+      通知中心，不在屏幕上弹出来，不会挡住/吃掉游戏里的点击，也不抢焦点；
+    - 只做提示，不响应点击动作；消息会留在 Windows 通知中心里。
+    返回是否成功交给系统。
+    """
+    ps = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32",
+                      "WindowsPowerShell", "v1.0", "powershell.exe")
+    if not os.path.exists(ps):
+        return False
+    ensure_toast_identity()
+    ensure_toast_protocol()
+    if quiet is None:
+        quiet = foreground_is_fullscreen()
+    fp = os.path.join(LOG_DIR, "_toast_%d.ps1" % os.getpid())
+    xesc = lambda s: (str(s or "").replace("&", "&amp;").replace("<", "&lt;")
+                      .replace(">", "&gt;").replace('"', "&quot;")
+                      .replace("'", "&apos;"))
+    icon_uri = _win_notify_icon_uri()
+    img = ('<image placement="appLogoOverride" hint-crop="circle" src="%s"/>' % xesc(icon_uri)
+           if icon_uri else "")
+    # activationType=protocol：在通知中心点这条通知 → 走 aqhelper:// 协议拉起本程序
+    xml = ('<toast activationType="protocol" launch="%s://open">'
+           '<visual><binding template="ToastGeneric"><text>%s</text><text>%s</text>%s</binding></visual>'
+           '<audio silent="true"/></toast>' % (TOAST_PROTOCOL, xesc(title), xesc(body), img))
+    script = (
+        '$ErrorActionPreference = "Stop"\n'
+        '[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null\n'
+        '[Windows.UI.Notifications.ToastNotification, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null\n'
+        '[Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom, ContentType = WindowsRuntime] | Out-Null\n'
+        '$doc = [Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom, ContentType = WindowsRuntime]::new()\n'
+        '$doc.LoadXml(' + _toast_esc(xml) + ')\n'
+        '$toast = [Windows.UI.Notifications.ToastNotification]::new($doc)\n'
+        + ('$toast.SuppressPopup = $true\n' if quiet else '') +
+        '$appId = ' + _toast_esc(TOAST_AUMID) + '\n'
+        '[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($appId).Show($toast)\n'
+    )
+    try:
+        os.makedirs(LOG_DIR, exist_ok=True)
+        with open(fp, "w", encoding="utf-8-sig") as f:
+            f.write(script)
+        r = subprocess.run([ps, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", fp],
+                           capture_output=True, timeout=timeout, creationflags=NO_WINDOW)
+        return r.returncode == 0
+    except Exception:
+        return False
+    finally:
+        try:
+            os.remove(fp)
+        except Exception:
+            pass
+
+
+# ------------------------------------------------------------------ 物品图片（本地图库 + 官方 CDN 缓存）
+_ITEM_IMG_INDEX_RAW = None
+_ITEM_IMG_INDEX = None
+_ITEM_IMG_INDEX_NORM = None
+_IMG_MEM_LOCK = threading.Lock()
+_IMG_RESOLVE_MEM = {}     # (name, url0) -> 本地路径 / ""（失败）
+_IMG_URL_MEM = {}         # url -> 本地路径 / ""（失败）
+
+
+def _norm_item_name(x):
+    return "".join(str(x or "").replace('"', "").replace("'", "").split()).lower()
+
+
+def _item_img_index():
+    """本地图库索引：{物品名: 本地 png 路径} + 归一化名索引（去引号/空格/大小写）。"""
+    global _ITEM_IMG_INDEX, _ITEM_IMG_INDEX_NORM
+    if _ITEM_IMG_INDEX is None:
+        idx, norm = {}, {}
+        try:
+            p = os.path.join(ASSETS, "item_images", "index.json")
+            raw = json.load(open(p, encoding="utf-8"))
+            if isinstance(raw, dict):
+                for name, rec in raw.items():
+                    if not isinstance(rec, dict):
+                        continue
+                    cat = str(rec.get("cat") or "")
+                    fn = os.path.basename(str(rec.get("file") or "").replace("\\", "/"))
+                    if not fn:
+                        continue
+                    fp = os.path.join(ASSETS, "item_images", cat, fn)
+                    if os.path.exists(fp):
+                        idx[str(name)] = fp
+                        norm[_norm_item_name(name)] = fp
+        except Exception:
+            pass
+        _ITEM_IMG_INDEX, _ITEM_IMG_INDEX_NORM = idx, norm
+    return _ITEM_IMG_INDEX, _ITEM_IMG_INDEX_NORM
+
+
+def local_item_image(name):
+    """按物品名查本地图库（assets/item_images）→ png 路径 或 None。"""
+    nm = str(name or "").strip()
+    if not nm:
+        return None
+    idx, norm = _item_img_index()
+    fp = idx.get(nm)
+    if fp:
+        return fp
+    nm2 = nm.strip('"').strip()
+    fp = idx.get(nm2)
+    if fp:
+        return fp
+    return norm.get(_norm_item_name(nm))
+
+
+def fetch_image_file(urls, timeout=12):
+    """按候选 URL 依次下载图片，缓存到 assets/shop_cache/img/<md5>.png；返回本地路径或 None（同步，后台线程调用）。"""
+    if isinstance(urls, str):
+        urls = [urls]
+    for u in (urls or []):
+        u = str(u or "").strip()
+        if not u:
+            continue
+        if not (u.startswith("http://") or u.startswith("https://")):
+            if os.path.exists(u):
+                return u
+            continue
+        with _IMG_MEM_LOCK:
+            hit = _IMG_URL_MEM.get(u)
+        if hit is not None:
+            if hit:
+                return hit
+            continue
+        try:
+            import hashlib
+            import urllib.request
+            d = os.path.join(ASSETS, "shop_cache", "img")
+            os.makedirs(d, exist_ok=True)
+            fp = os.path.join(d, hashlib.md5(u.encode("utf-8")).hexdigest()[:20] + ".png")
+            if os.path.exists(fp) and os.path.getsize(fp) > 64:
+                with _IMG_MEM_LOCK:
+                    _IMG_URL_MEM[u] = fp
+                return fp
+            req = urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                raw = r.read(4 * 1024 * 1024)
+            if raw and len(raw) > 64:
+                tmp = fp + ".tmp"
+                with open(tmp, "wb") as f:
+                    f.write(raw)
+                os.replace(tmp, fp)
+                with _IMG_MEM_LOCK:
+                    _IMG_URL_MEM[u] = fp
+                return fp
+            with _IMG_MEM_LOCK:
+                _IMG_URL_MEM[u] = ""
+        except Exception:
+            with _IMG_MEM_LOCK:
+                _IMG_URL_MEM[u] = ""      # 失败也记下，别每次重试
+    return None
+
+
+def resolve_item_image(name=None, urls=None):
+    """找物品图：先本地图库（按名），再按 URL 列表下载/缓存。返回本地路径或 None（同步，后台线程调用）。"""
+    nm = str(name or "").strip()
+    if isinstance(urls, str):
+        urls = [urls]
+    urls = [str(u).strip() for u in (urls or []) if str(u or "").strip()]
+    key = (nm, urls[0] if urls else "")
+    with _IMG_MEM_LOCK:
+        hit = _IMG_RESOLVE_MEM.get(key)
+    if hit is not None:
+        return hit or None
+    fp = None
+    if nm:
+        try:
+            fp = local_item_image(nm)
+        except Exception:
+            fp = None
+    if not fp and urls:
+        try:
+            fp = fetch_image_file(urls)
+        except Exception:
+            fp = None
+    with _IMG_MEM_LOCK:
+        _IMG_RESOLVE_MEM[key] = fp or ""
+    return fp
+
+
+def invalidate_shop_cache(openid=None):
+    """让商店商品缓存失效（永远保留 key_alert_state.json —— 那是各账号钥匙已提醒状态，不是缓存）。
+    openid 给定时只删该账号的缓存文件；不给就清整个 shop_cache 下的缓存。"""
+    try:
+        d = os.path.join(ASSETS, "shop_cache")
+        if not os.path.isdir(d):
+            return
+        if openid:
+            files = [os.path.join(d, "%s.json" % openid)]
+        else:
+            files = [os.path.join(d, f) for f in os.listdir(d) if f.endswith(".json")]
+        for f in files:
+            if os.path.basename(f) == "key_alert_state.json":
+                continue
+            try:
+                if os.path.exists(f):
+                    os.remove(f)
+            except Exception:
+                pass
+    except Exception:
+        pass
+
+
+def shop_cache_write(openid, data, date_str=None):
+    try:
+        p = shop_cache_path(openid)
+        date_str = date_str or time.strftime("%Y-%m-%d")
+        write_json_atomic(p, {"date": date_str,
+                              "saved_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+                              "data": data}, indent=None)
+    except Exception:
+        pass
+
+
+def decode_unicode_escapes(t):
+    try:
+        if not t or "\\u" not in t:
+            return t
+        return t.encode("ascii", "backslashreplace").decode("unicode_escape")
+    except Exception:
+        return t
+
+
+def _ps_exe():
+    return shutil.which("pwsh") or shutil.which("powershell") or "powershell"
+
+
+def get_proxy_state():
+    """读取当前系统代理设置，抓包结束后原样恢复（别把用户自己的代理关掉）。"""
+    st = {"enabled": None, "server": None, "override": None}
+    try:
+        import winreg
+        key = winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                             r"Software\Microsoft\Windows\CurrentVersion\Internet Settings",
+                             0, winreg.KEY_READ)
+        for k, name in (("enabled", "ProxyEnable"), ("server", "ProxyServer"), ("override", "ProxyOverride")):
+            try:
+                st[k] = winreg.QueryValueEx(key, name)[0]
+            except FileNotFoundError:
+                st[k] = None
+        winreg.CloseKey(key)
+    except Exception:
+        pass
+    return st
+
+
+def restore_proxy_state(st):
+    """把 get_proxy_state() 读到的系统代理设置写回去。"""
+    try:
+        import winreg
+        key = winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                             r"Software\Microsoft\Windows\CurrentVersion\Internet Settings",
+                             0, winreg.KEY_SET_VALUE | winreg.KEY_READ)
+        if st.get("enabled") is not None:
+            winreg.SetValueEx(key, "ProxyEnable", 0, winreg.REG_DWORD, int(st["enabled"]))
+        else:
+            try:
+                winreg.DeleteValue(key, "ProxyEnable")
+            except FileNotFoundError:
+                pass
+        for k, name in (("server", "ProxyServer"), ("override", "ProxyOverride")):
+            if st.get(k) is not None:
+                winreg.SetValueEx(key, name, 0, winreg.REG_SZ, str(st[k]))
+            else:
+                try:
+                    winreg.DeleteValue(key, name)
+                except FileNotFoundError:
+                    pass
+        winreg.CloseKey(key)
+        try:
+            import ctypes
+            wininet = ctypes.WinDLL("wininet.dll")
+            wininet.InternetSetOptionW(0, 39, 0, 0)
+            wininet.InternetSetOptionW(0, 37, 0, 0)
+        except Exception:
+            pass
+        return True
+    except Exception:
+        return False
+
+
+def _mitm_running():
+    """mitmdump / mitmweb / mitmproxy 是否在运行（在跑说明可能正在抓包，别动代理）。"""
+    try:
+        for exe in ("mitmdump.exe", "mitmweb.exe", "mitmproxy.exe"):
+            r = subprocess.run(["tasklist", "/FI", "IMAGENAME eq " + exe,
+                                "/FO", "CSV", "/NH"],
+                               capture_output=True, timeout=15)
+            out = (r.stdout or b"").decode("gbk", "replace")
+            if exe.split(".")[0].lower() in out.lower():
+                return True
+    except Exception:
+        pass
+    return False
+
+
+def heal_leftover_proxy():
+    """启动自愈：上次抓包被强杀会把系统代理留在 127.0.0.1:8080（整个电脑断网）→ 关掉它。
+
+    ★ 同旧 Tk 版：mitmproxy 还在跑就不动（可能是用户自己开着抓包工具）；
+      只认「本机 8080」签名，不碰别人的代理设置。
+    """
+    try:
+        st = get_proxy_state()
+        if int(st.get("enabled") or 0) != 1:
+            return False
+        srv = str(st.get("server") or "")
+        if not ("127.0.0.1" in srv and "8080" in srv):
+            return False
+        if _mitm_running():
+            return False
+        set_system_proxy(False)
+        return True
+    except Exception:
+        pass
+    return False
+
+
+def set_system_proxy(on=True, server="127.0.0.1:8080"):
+    """改注册表系统代理 + 通知刷新，返回 (ok, msg)。"""
+    try:
+        import winreg
+        key = winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                             r"Software\Microsoft\Windows\CurrentVersion\Internet Settings",
+                             0, winreg.KEY_SET_VALUE | winreg.KEY_READ)
+        winreg.SetValueEx(key, "ProxyEnable", 0, winreg.REG_DWORD, 1 if on else 0)
+        if on:
+            winreg.SetValueEx(key, "ProxyServer", 0, winreg.REG_SZ, server)
+            winreg.SetValueEx(key, "ProxyOverride", 0, winreg.REG_SZ,
+                              "localhost;127.*;10.*;172.16.*;172.17.*;172.18.*;172.19.*;"
+                              "172.20.*;172.21.*;172.22.*;172.23.*;172.24.*;172.25.*;"
+                              "172.26.*;172.27.*;172.28.*;172.29.*;172.30.*;172.31.*;"
+                              "192.168.*;<local>")
+        winreg.CloseKey(key)
+        try:
+            import ctypes
+            wininet = ctypes.WinDLL("wininet.dll")
+            wininet.InternetSetOptionW(0, 39, 0, 0)
+            wininet.InternetSetOptionW(0, 37, 0, 0)
+        except Exception:
+            pass
+        return True, ("已开启系统代理 %s" % server) if on else "已关闭系统代理"
+    except Exception as e:
+        return False, "改代理失败 %r" % (e,)
+
+
+def kill_conns():
+    """断开 QQ/微信 既有连接逼其重建走代理；返回 (ok, msg)。"""
+    import ctypes
+    tool = os.path.join(TOOLS, "aq_kill_conn.py")
+    if not os.path.exists(tool):
+        return False, "找不到 aq_kill_conn.py"
+    try:
+        is_admin = ctypes.windll.shell32.IsUserAnAdmin() != 0
+    except Exception:
+        is_admin = False
+    env = tool_env()
+    if is_admin:
+        try:
+            out = subprocess.run([PY, tool, "--json"], capture_output=True, text=True,
+                                 encoding="utf-8", errors="replace",
+                                 creationflags=NO_WINDOW, env=env, timeout=60)
+            for line in reversed((out.stdout or "").strip().splitlines()):
+                line = line.strip()
+                if line.startswith("{"):
+                    j = json.loads(line)
+                    return True, "断开 %s 条（失败 %s）" % (j.get("killed"), j.get("failed"))
+            return False, (out.stderr or out.stdout or "无输出")[:200]
+        except Exception as e:
+            return False, "执行异常 %r" % (e,)
+    outfile = os.path.join(BASE_DIR, "tools", "_kill_result.txt")
+    try:
+        if os.path.exists(outfile):
+            os.remove(outfile)
+    except Exception:
+        pass
+    cmdline = '/c "%s" "%s" --json > "%s" 2>&1' % (PY, tool, outfile)
+    ps = ('Start-Process -FilePath "cmd.exe" -ArgumentList \'%s\' '
+          '-Verb RunAs -Wait -WindowStyle Hidden') % (cmdline,)
+    try:
+        subprocess.run([_ps_exe(), "-NoProfile", "-Command", ps], capture_output=True, text=True,
+                       encoding="utf-8", errors="replace", creationflags=NO_WINDOW,
+                       env=env, timeout=120)
+    except Exception as e:
+        return False, "提权执行失败 %r" % (e,)
+    time.sleep(0.6)
+    try:
+        if os.path.exists(outfile):
+            txt = open(outfile, encoding="utf-8", errors="replace").read().strip()
+            os.remove(outfile)
+            for line in reversed(txt.splitlines()):
+                line = line.strip()
+                if line.startswith("{"):
+                    j = json.loads(line)
+                    return True, "断开 %s 条（失败 %s）" % (j.get("killed"), j.get("failed"))
+            return False, txt[:200]
+    except Exception:
+        pass
+    return False, "没拿到结果（UAC 可能被取消）"
+
+
+def detect_mini_program():
+    """检测小程序进程是否在运行，返回 (running, 说明)。"""
+    try:
+        for exe, name in (("WeChatAppEx.exe", "微信小程序容器 WeChatAppEx"), ("QQ.exe", "QQ")):
+            try:
+                r = subprocess.run(["tasklist", "/FI", "IMAGENAME eq " + exe, "/FO", "CSV", "/NH"],
+                                   capture_output=True, timeout=15)
+                out = (r.stdout or b"").decode("gbk", "replace")
+                if exe.split(".")[0].lower() in out.lower():
+                    return True, "%s 已在运行" % name
+            except Exception:
+                continue
+        return False, "没有检测到小程序进程（WeChatAppEx / QQ 都没在跑）"
+    except Exception as e:
+        return False, "进程检测失败：%r" % (e,)

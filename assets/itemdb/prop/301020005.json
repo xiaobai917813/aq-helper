@@ -1,0 +1,10 @@
+{
+ "id": "301020005",
+ "name": "户外旅行背包",
+ "short": "户外旅行包",
+ "desc": "查普曼装备公司生产的户外旅行用登山背包，适合人机工学的设计，复合材质面料，防水耐热。紧急情况还可以用来渡河。",
+ "weight": "1",
+ "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/301020005/default.png",
+ "kind": "dick_prop",
+ "iId": "46"
+}

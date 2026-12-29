@@ -23,6 +23,60 @@ _user32 = ctypes.windll.user32
 _user32.SetParent.argtypes = [wintypes.HWND, wintypes.HWND]
 _user32.SetParent.restype = wintypes.HWND
 
+# ★ 2026-12-29（v1.2.0 P1）：无边框窗口边缘拖拽缩放用到的 Win32 接口。
+#   注意 argtypes：64 位下 HWND/LPARAM 是指针宽度，不声明会被默认 c_int 截断。
+_WM_NCHITTEST = 0x0084
+_WM_SETCURSOR = 0x0020
+_WM_NCLBUTTONDOWN = 0x00A1
+_WM_MOUSEMOVE = 0x0200
+_WM_LBUTTONUP = 0x0202
+_WM_CAPTURECHANGED = 0x0215
+_HT_LEFT, _HT_RIGHT, _HT_TOP, _HT_BOTTOM = 10, 11, 12, 15
+_HT_TOPLEFT, _HT_TOPRIGHT, _HT_BOTTOMLEFT, _HT_BOTTOMRIGHT = 13, 14, 16, 17
+_RESIZE_HITS = frozenset((_HT_LEFT, _HT_RIGHT, _HT_TOP, _HT_BOTTOM,
+                          _HT_TOPLEFT, _HT_TOPRIGHT, _HT_BOTTOMLEFT, _HT_BOTTOMRIGHT))
+# 光标资源 ID（MAKEINTRESOURCE）：东西/南北/主对角/副对角
+_RESIZE_CURSORS = {_HT_LEFT: 32644, _HT_RIGHT: 32644,
+                   _HT_TOP: 32645, _HT_BOTTOM: 32645,
+                   _HT_TOPLEFT: 32642, _HT_BOTTOMRIGHT: 32642,
+                   _HT_TOPRIGHT: 32643, _HT_BOTTOMLEFT: 32643}
+_EDGE_PX = 6
+_SWP_NOZORDER = 0x0004
+_SWP_NOACTIVATE = 0x0010
+_set_wndproc = getattr(_user32, "SetWindowLongPtrW", None) or _user32.SetWindowLongW
+try:
+    _user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+    _user32.GetWindowRect.restype = wintypes.BOOL
+    _user32.GetCursorPos.argtypes = [ctypes.POINTER(wintypes.POINT)]
+    _user32.GetCursorPos.restype = wintypes.BOOL
+    _user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND,
+                                     ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                                     wintypes.UINT]
+    _user32.SetWindowPos.restype = wintypes.BOOL
+    _user32.SetCapture.argtypes = [wintypes.HWND]
+    _user32.SetCapture.restype = wintypes.HWND
+    _user32.ReleaseCapture.argtypes = []
+    _user32.ReleaseCapture.restype = wintypes.BOOL
+    _user32.GetCapture.argtypes = []
+    _user32.GetCapture.restype = wintypes.HWND
+    _user32.IsZoomed.argtypes = [wintypes.HWND]
+    _user32.IsZoomed.restype = wintypes.BOOL
+    _user32.IsIconic.argtypes = [wintypes.HWND]
+    _user32.IsIconic.restype = wintypes.BOOL
+    _user32.GetDpiForWindow.argtypes = [wintypes.HWND]
+    _user32.GetDpiForWindow.restype = wintypes.UINT
+    _user32.LoadCursorW.argtypes = [wintypes.HINSTANCE, ctypes.c_void_p]
+    _user32.LoadCursorW.restype = ctypes.c_void_p
+    _user32.SetCursor.argtypes = [ctypes.c_void_p]
+    _user32.SetCursor.restype = ctypes.c_void_p
+    _user32.CallWindowProcW.argtypes = [ctypes.c_void_p, wintypes.HWND, wintypes.UINT,
+                                        wintypes.WPARAM, wintypes.LPARAM]
+    _user32.CallWindowProcW.restype = ctypes.c_ssize_t
+    _set_wndproc.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_void_p]
+    _set_wndproc.restype = ctypes.c_void_p
+except Exception:
+    pass
+
 
 def find_window(title, visible_only=True):
     """按标题精确找窗口 HWND"""
@@ -80,13 +134,20 @@ LOG_DIR = os.path.join(BASE_DIR, "logs")
 PS_EXE = shutil.which("pwsh") or "powershell"
 
 if getattr(sys, "frozen", False):
-    # 打包成 exe 后 sys.executable 是 exe 本身，需要找系统 python 来跑 tools 脚本
+    # 打包成 exe 后 sys.executable 是 exe 本身，需要找系统 python 来跑 tools 脚本。
+    # ★ 2026-12-29 安装版：优先用安装包里自带的 runtime\python\python.exe（无需用户装 Python）
     import shutil
-    PY = shutil.which("python") or shutil.which("py") or "python"
+    _bundled_py = os.path.join(BASE_DIR, "runtime", "python", "python.exe")
+    PY = (_bundled_py if os.path.isfile(_bundled_py)
+          else (shutil.which("python") or shutil.which("py") or "python"))
 else:
     PY = sys.executable
 # 用 pythonw 时不弹黑窗
 NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
+
+# ★ 2026-12-29：主界面画风快切条用的短名（5 个玻璃变体）
+_GLASS_SHORT = {"glass": "深空", "glass_aurora": "极光", "glass_rose": "绯樱",
+                "glass_amber": "琥珀", "glass_frost": "冰霜"}
 
 TUTORIAL_STEPS = [
     ("第 1 步 · 打开搜索",
@@ -119,7 +180,7 @@ TASKS = [
 
 # ---------- 版本号（2026-12-06 晚） ----------
 # ★ 以后每次打包发版，这个号必须 +1，否则新版本检查永远说「已是最新」。
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.2.0"
 UPDATE_DIR = os.path.join(BASE_DIR, "updates")
 
 
@@ -197,6 +258,87 @@ def _cfg_openid(path):
         return m.group(1) if m else None
     except Exception:
         return None
+
+
+# ==================== 商店刷出钥匙提醒（2026-12-29） ====================
+# 需求：「商店刷新出钥匙时提醒」。实现分三层：
+#   ① 检测：_shop_key_items() 从 trades 里挑出卖的是「钥匙」的条目（名字含“钥匙”）
+#   ② 去重：同一账号同一天、同一批钥匙只弹一次窗（指纹 = 钥匙 id+数量+库存）
+#   ③ 展示：商店窗口顶部横幅 + 主界面日志/状态行 + 弹窗
+_SHOP_KEY_STATE = os.path.join(BASE_DIR, "assets", "shop_cache", "key_alert_state.json")
+
+
+def _shop_key_items(trades):
+    """从商店 trades 里挑出卖的是「钥匙」的条目（按出现顺序）。
+
+    每个元素：{"id","name","name_ok","num","remain","limit","sold"}
+    ★ 只认「卖出的东西」（sell_name）是不是钥匙 —— 兑换物里出现钥匙不算“刷出钥匙”。
+    """
+    out = []
+    for t in (trades or []):
+        if not isinstance(t, dict):
+            continue
+        nm = (t.get("sell_name") or "").strip()
+        ok = t.get("sell_name_ok")
+        if not nm:
+            nm = _prop_name(t.get("sell_id")) or ""
+            ok = bool(nm)
+        if "钥匙" not in nm:
+            continue
+        remain = t.get("remain")
+        limit = t.get("limit")
+        out.append({
+            "id": t.get("sell_id"),
+            "name": nm,
+            "name_ok": True if ok is None else bool(ok),
+            "num": t.get("sell_num"),
+            "remain": remain,
+            "limit": limit,
+            "sold": (limit is not None and remain == 0),
+        })
+    return out
+
+
+def _shop_key_sig(items):
+    """钥匙清单指纹：同一批钥匙不重复提醒；换了钥匙/数量/库存就重新提醒。"""
+    parts = []
+    for it in (items or []):
+        parts.append("%s:%s:%s:%s" % (it.get("id") or it.get("name"), it.get("num"),
+                                       it.get("remain"), it.get("limit")))
+    return "|".join(sorted(parts))
+
+
+def _shop_key_already_notified(openid, sig):
+    try:
+        import datetime as _d
+        d = json.load(open(_SHOP_KEY_STATE, encoding="utf-8"))
+        rec = (d or {}).get(str(openid or "default")) or {}
+        return (rec.get("sig") == sig
+                and rec.get("date") == _d.date.today().isoformat())
+    except Exception:
+        return False
+
+
+def _shop_key_mark_notified(openid, sig):
+    try:
+        import datetime as _d
+        d = {}
+        if os.path.exists(_SHOP_KEY_STATE):
+            try:
+                d = json.load(open(_SHOP_KEY_STATE, encoding="utf-8")) or {}
+            except Exception:
+                d = {}
+        if not isinstance(d, dict):
+            d = {}
+        d[str(openid or "default")] = {
+            "sig": sig,
+            "date": _d.date.today().isoformat(),
+            "at": _d.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        }
+        os.makedirs(os.path.dirname(_SHOP_KEY_STATE), exist_ok=True)
+        json.dump(d, open(_SHOP_KEY_STATE, "w", encoding="utf-8"), ensure_ascii=False)
+    except Exception:
+        pass
 
 
 def _auto_backup_config():
@@ -385,9 +527,11 @@ class App:
         except Exception as e:
             self.append("⚠ 打开浏览器失败：%r" % (e,))
 
-    def __init__(self, root):
+    def __init__(self, root, splash=None):
         self.root = root
+        self._splash = splash                     # ★ 2026-12-29：启动加载画面（可为 None）
         self.silent_mode = "--silent" in sys.argv   # 开机静默跑：不显示窗口、跑完退出
+        self._splash_set(12, "正在初始化…")
         self.root.title("暗区突围无限小助手 · 自动签到")
         # 窗口左上角 / 任务栏图标（tkinter 默认不带 exe 图标，必须手动设）
         try:
@@ -398,6 +542,11 @@ class App:
             pass
         self.root.geometry("1000x700")
         self.root.minsize(840, 600)
+        # ★ 2026-12-29：自绘窗口控制区（去掉系统标题栏，最小化/最大化/关闭画在 header 右上角）
+        try:
+            self._init_window_chrome()
+        except Exception:
+            pass
         try:
             self.root.configure(bg=self.C_BG)
         except Exception:
@@ -408,6 +557,9 @@ class App:
         # ★ 设置项（2026-12-05）：统一存 config\settings.json，窗口里改完点保存即刻生效。
         #   两个开机开关的 var 在 _build 里建（主界面也要用），这里只建新增的。
         _st = self._load_settings()
+        # ★ 2026-12-29：启动加载画面可开可关（settings.json → splash_enabled）
+        self.splash_enabled_var = tk.BooleanVar(
+            master=root, value=bool(_st.get("splash_enabled", True)))
         self.cookie_check_var = tk.BooleanVar(master=root,
                                               value=bool(_st.get("check_cookie_on_start", True)))
         self.notify_done_var = tk.BooleanVar(master=root,
@@ -457,6 +609,7 @@ class App:
             master=root, value=bool(_st.get("schedule_popup", False)))
 
         # ================= 主题（2026-12-05） =================
+        self._splash_set(24, "正在加载主题…")
         # 全界面颜色都来自 aq_theme 的色板：C_XXX 用 _bind_palette() 绑成实例属性，
         # 所以老代码里的 self.C_CARD 之类写法不用动；换主题 = 换色板 + 重建界面。
         # ★ 2026-12-06：多一套「自定义」，先把用户存的三色注册进去再 normalize，
@@ -488,10 +641,26 @@ class App:
                     pass
         self._custom_cfg = aq_theme.custom_theme_cfg(_ct)
         aq_theme.register_custom(self._custom_cfg)
+        # ★ 2026-12-29：1.1.0 起「整套界面换液态玻璃」—— 老用户第一次升上来自动切到玻璃主题一次；
+        #   之后用户再自己换别的主题就尊重用户的选择（靠 theme_glass_migrated 标记）。
+        try:
+            if not _st.get("theme_glass_migrated"):
+                _st["theme_id"] = getattr(aq_theme, "GLASS_ID", "glass")
+                _st["theme_glass_migrated"] = True
+                os.makedirs(CONFIG_DIR, exist_ok=True)
+                with open(self._settings_path(), "w", encoding="utf-8") as _f:
+                    json.dump(_st, _f, ensure_ascii=False, indent=2)
+        except Exception:
+            pass
         self._theme_id = aq_theme.normalize(_st.get("theme_id"))
         self.T = aq_theme.get(self._theme_id)
+        # ★ 2026-12-29：记住上次用的玻璃变体 —— 「经典 ⇄ 液态玻璃」快速切换时回到它
+        _lg = _st.get("last_glass_theme")
+        self._glass_last = _lg if aq_theme.is_glass(_lg) else aq_theme.GLASS_ID
         self._bind_palette()
         aq_theme.apply_ttk(root, self.T)
+        self._glass_bg = None          # 液态玻璃底图（PhotoImage，挂 self 防 GC）
+        self._glass_job = None
 
         # 会被反复重建的变量先建好：重建时不丢当前值
         self.account_var = tk.StringVar(master=root, value="（未检测）")
@@ -522,15 +691,18 @@ class App:
             except Exception:
                 pass
 
+        self._splash_set(46, "正在构建界面…")
         self._build_ui()
 
         # 实时时钟：每秒对齐整秒刷新（原来在旧界面段里启动，2026-12-05 改版后挪到这）
         self._clock_alive = True
         self.root.after(300, self._main_clock_tick)
 
+        self._splash_set(74, "正在读取账号配置…")
         self.load_accounts()
         self.append("程序已启动。账号配置目录：%s" % CONFIG_DIR)
         self.append("提示：每次运行前会自动检查 Cookie 是否失效，失效会提醒重新绑定。")
+        self._splash_set(94, "正在收尾…")
         if not self._preview_mode:
             # 启动后自检：Cookie 有效性 + 开机任务自愈
             # （--schedrun 自己在跑前查，别在启动时重复弹一次）
@@ -549,6 +721,25 @@ class App:
         #   单实例保护在 main() 里（程序已开着就不再开第二个窗）。
         if "--schedrun" in sys.argv:
             self.root.after(2500, self._sched_run)
+        # ★ 2026-12-29 液态玻璃：主窗口铺底图（主题是 glass 才画；换肤时在 _apply_theme 里重画）
+        try:
+            self.root.bind("<Configure>", self._schedule_glass, add="+")
+            if self._glass_on():
+                self._paint_glass_bg()
+        except Exception:
+            pass
+        self._splash_set(100, "加载完成")
+
+    def _splash_set(self, pct, text=None):
+        """推进启动加载画面（没有 splash 时静默跳过）"""
+        sp = getattr(self, "_splash", None)
+        if sp is None:
+            return
+        try:
+            sp.set(pct, text)
+            sp.flush()
+        except Exception:
+            pass
 
     # ==================== 主题 / 界面构件 ====================
     def _bind_palette(self):
@@ -561,6 +752,461 @@ class App:
             self.root.configure(bg=self.C_BG)
         except Exception:
             pass
+
+    # ---------- 液态玻璃底图（2026-12-29） ----------
+    def _glass_on(self):
+        """当前是不是液态玻璃主题（5 款玻璃组件全部走 is_glass）"""
+        return aq_theme.is_glass(getattr(self, "_theme_id", ""))
+
+    def _paint_glass_bg(self):
+        """把玻璃底图画到主窗口最底层（随窗口大小变化重画，防抖 60ms）"""
+        self._glass_job = None
+        if not self._glass_on():
+            return
+        try:
+            w = self.root.winfo_width()
+            h = self.root.winfo_height()
+        except Exception:
+            return
+        if w < 200 or h < 200:
+            w, h = 1000, 700
+        try:
+            ph = aq_theme.glass_backdrop(w, h, master=self.root, variant="app",
+                                         tid=getattr(self, "_theme_id", None))
+        except Exception:
+            ph = None
+        if ph is None:
+            return
+        self._glass_bg = ph
+        try:
+            cv = getattr(self, "_glass_cv", None)
+            if cv is None or not cv.winfo_exists():
+                self._glass_cv = tk.Canvas(self.root, bg=self.C_BG,
+                                           highlightthickness=0, bd=0)
+                cv = self._glass_cv
+            cv.place(x=0, y=0, relwidth=1, relheight=1)
+            cv.delete("all")
+            cv.create_image(0, 0, image=ph, anchor="nw")
+            # ★★ 必须用 Tcl 的 lower：Canvas.lower() 是 canvas 的 tag_lower（图元），
+            #   不是控件的层叠顺序（实测它抛 TclError 被吞 → 底图盖住整个界面）。
+            cv.tk.call("lower", cv._w)    # 压到最底层（所有内容都盖在它上面）
+        except Exception:
+            pass
+
+    def _schedule_glass(self, *_a):
+        if not self._glass_on():
+            return
+        # ★ <Configure> 会因子控件尺寸变化冒泡到 toplevel 的绑定上 ——
+        #   只认主窗口自己的事件，否则任何子控件变化都触发整张底图重画（0.3s）。
+        try:
+            if _a and getattr(_a[0], "widget", None) is not None and _a[0].widget is not self.root:
+                return
+        except Exception:
+            pass
+        try:
+            if getattr(self, "_glass_job", None) is not None:
+                self.root.after_cancel(self._glass_job)
+        except Exception:
+            pass
+        try:
+            self._glass_job = self.root.after(60, self._paint_glass_bg)
+        except Exception:
+            self._glass_job = None
+
+    # ---------- 自绘窗口控制区（2026-12-29） ----------
+    def _init_window_chrome(self):
+        """把主窗口变成无边框（overrideredirect），并修 Win32 样式让它能最小化/进任务栏。
+
+        overrideredirect 的窗口：
+          · root.iconify() 会抛 TclError（override-redirect 不能 iconify）→ 用 Win32 ShowWindow(SW_MINIMIZE)
+          · 默认是 WS_EX_TOOLWINDOW（不进任务栏、Alt+Tab 看不到）→ 去掉并加 WS_EX_APPWINDOW
+          · 默认没有 WS_MINIMIZEBOX / WS_MAXIMIZEBOX / WS_SYSMENU → 补上（任务栏右键菜单才有反应）
+        """
+        self._frameless = False
+        self._hwnd = 0
+        self._win_max = False
+        self._win_before_max = None
+        self._drag_dx = None
+        self._drag_dy = None
+        self._win_resizing = None
+        self._wndproc_ref = None
+        self._old_wndproc = None
+        if sys.platform != "win32":
+            return
+        try:
+            self.root.overrideredirect(True)
+            self._frameless = True
+        except Exception:
+            self._frameless = False
+            return
+        try:
+            self.root.update_idletasks()
+            _user32.GetParent.argtypes = [wintypes.HWND]
+            _user32.GetParent.restype = wintypes.HWND
+            self._hwnd = _user32.GetParent(self.root.winfo_id())
+        except Exception:
+            self._hwnd = 0
+        self._apply_win_style()
+        # ★ 2026-12-29（v1.2.0 P1）：子类化窗口过程 → 四边/四角可拖拽改大小
+        self._install_win_subclass()
+
+    def _apply_win_style(self):
+        if not getattr(self, "_frameless", False) or not getattr(self, "_hwnd", 0):
+            return
+        try:
+            GWL_STYLE, GWL_EXSTYLE = -16, -20
+            st = _user32.GetWindowLongW(self._hwnd, GWL_STYLE) & 0xFFFFFFFF
+            ex = _user32.GetWindowLongW(self._hwnd, GWL_EXSTYLE) & 0xFFFFFFFF
+            st |= 0x00020000 | 0x00010000 | 0x00080000     # MINIMIZEBOX | MAXIMIZEBOX | SYSMENU
+            ex = (ex & ~0x00000080) | 0x00040000           # 去 TOOLWINDOW、加 APPWINDOW（进任务栏）
+            _user32.SetWindowLongW(self._hwnd, GWL_STYLE, st)
+            _user32.SetWindowLongW(self._hwnd, GWL_EXSTYLE, ex)
+        except Exception:
+            pass
+
+    # ---------- 无边框窗口边缘拖拽缩放（2026-12-29 v1.2.0 P1） ----------
+    # 为什么不用 WS_THICKFRAME：实测 overrideredirect 窗口一加它就多出一圈系统边框
+    # 并把客户区缩进 7px（画好的玻璃底图/标题栏整体错位）。所以保持无边框样式，
+    # 自己子类化 wndproc 接管 WM_NCHITTEST（光标形状）+ WM_NCLBUTTONDOWN（缩放循环）。
+    def _install_win_subclass(self):
+        if not (getattr(self, "_frameless", False) and getattr(self, "_hwnd", 0)):
+            return
+        if getattr(self, "_wndproc_ref", None) is not None:
+            return
+        try:
+            WNDPROC = ctypes.WINFUNCTYPE(ctypes.c_ssize_t, wintypes.HWND,
+                                         wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
+            self._wndproc_ref = WNDPROC(self._wndproc)
+            old = _set_wndproc(self._hwnd, -4,   # GWLP_WNDPROC
+                               ctypes.cast(self._wndproc_ref, ctypes.c_void_p))
+            if old:
+                self._old_wndproc = old
+            else:
+                self._wndproc_ref = None
+                self._old_wndproc = None
+        except Exception:
+            self._wndproc_ref = None
+            self._old_wndproc = None
+
+    def _wndproc(self, hwnd, msg, wparam, lparam):
+        """子类化窗口过程：只拦缩放相关消息，其余一律交还 Tk 原窗口过程。"""
+        try:
+            r = self._win_msg(hwnd, msg, wparam, lparam)
+            if r is not None:
+                return r
+        except Exception:
+            pass
+        try:
+            old = getattr(self, "_old_wndproc", None)
+            if old:
+                return _user32.CallWindowProcW(old, hwnd, msg, wparam, lparam)
+        except Exception:
+            pass
+        return 0
+
+    def _win_msg(self, hwnd, msg, wparam, lparam):
+        if msg == _WM_NCHITTEST:
+            hit = self._hit_test_resize(lparam)
+            return hit if hit else None         # None → 交还 Tk（HTCLIENT）
+        if msg == _WM_SETCURSOR:
+            cid = _RESIZE_CURSORS.get(lparam & 0xFFFF)
+            if cid:
+                try:
+                    _user32.SetCursor(_user32.LoadCursorW(None, ctypes.c_void_p(cid)))
+                    return 1                    # TRUE：光标已设，别再让 Tk 改
+                except Exception:
+                    return None
+            return None
+        if msg == _WM_NCLBUTTONDOWN:
+            if (wparam in _RESIZE_HITS
+                    and not getattr(self, "_win_max", False)):
+                try:
+                    pt = wintypes.POINT()
+                    _user32.GetCursorPos(ctypes.byref(pt))
+                    self._resize_begin_at(int(wparam), pt.x, pt.y)
+                    return 0                    # 吃掉：不让系统进默认的非客户区循环
+                except Exception:
+                    return None
+            return None
+        if msg == _WM_MOUSEMOVE:
+            if getattr(self, "_win_resizing", None):
+                try:
+                    pt = wintypes.POINT()
+                    _user32.GetCursorPos(ctypes.byref(pt))
+                    self._resize_to(pt.x, pt.y)
+                except Exception:
+                    pass
+                return 0
+        if msg == _WM_LBUTTONUP:
+            if getattr(self, "_win_resizing", None):
+                try:
+                    pt = wintypes.POINT()
+                    _user32.GetCursorPos(ctypes.byref(pt))
+                    self._resize_to(pt.x, pt.y)
+                except Exception:
+                    pass
+                self._resize_end()
+                return 0
+        if msg == _WM_CAPTURECHANGED:
+            self._win_resizing = None
+            return None
+        return None
+
+    def _edge_gap(self):
+        """边缘热区宽度（按 DPI 缩放；96 DPI 下 6px）"""
+        try:
+            dpi = int(_user32.GetDpiForWindow(self._hwnd) or 96)
+        except Exception:
+            dpi = 96
+        return max(4, int(round(_EDGE_PX * dpi / 96.0)))
+
+    def _window_rect(self):
+        try:
+            r = wintypes.RECT()
+            if _user32.GetWindowRect(self._hwnd, ctypes.byref(r)):
+                return (int(r.left), int(r.top), int(r.right), int(r.bottom))
+        except Exception:
+            pass
+        return None
+
+    def _hit_test_resize(self, lparam):
+        """lparam 里的屏幕坐标落在窗口四边/四角 → 返回 HT* 码；否则 0。
+
+        最大化 / 最小化状态下不响应（和系统窗口行为一致）。
+        """
+        if not (getattr(self, "_frameless", False) and getattr(self, "_hwnd", 0)):
+            return 0
+        if getattr(self, "_win_max", False):
+            return 0
+        try:
+            if _user32.IsZoomed(self._hwnd) or _user32.IsIconic(self._hwnd):
+                return 0
+            x = ctypes.c_short(lparam & 0xFFFF).value
+            y = ctypes.c_short((lparam >> 16) & 0xFFFF).value
+            r = self._window_rect()
+            if not r:
+                return 0
+            L, T, R, B = r
+            if R - L < 2 or B - T < 2:
+                return 0
+            b = self._edge_gap()
+            left = L <= x < L + b
+            right = R - b <= x < R
+            top = T <= y < T + b
+            bottom = B - b <= y < B
+            if left and top:
+                return _HT_TOPLEFT
+            if right and top:
+                return _HT_TOPRIGHT
+            if left and bottom:
+                return _HT_BOTTOMLEFT
+            if right and bottom:
+                return _HT_BOTTOMRIGHT
+            if left:
+                return _HT_LEFT
+            if right:
+                return _HT_RIGHT
+            if top:
+                return _HT_TOP
+            if bottom:
+                return _HT_BOTTOM
+        except Exception:
+            pass
+        return 0
+
+    def _resize_begin_at(self, hit, cx, cy):
+        """按下边缘：记录起始窗口矩形和光标位置，并抓鼠标（拖出窗口外也继续跟）。"""
+        if hit not in _RESIZE_HITS:
+            return
+        r = self._window_rect()
+        if not r:
+            return
+        # ★ 先 SetCapture 再写状态：已经持有 capture 时再调 SetCapture 会同步发
+        #   WM_CAPTURECHANGED 给自己，处理函数会把 _win_resizing 清掉（顺序反了会丢）。
+        try:
+            _user32.SetCapture(self._hwnd)
+        except Exception:
+            pass
+        self._win_resizing = {"hit": int(hit), "rect": r,
+                              "cx": int(cx), "cy": int(cy), "last": None}
+
+    def _resize_to(self, cx, cy):
+        """拖拽中：按光标位移算新矩形，最小尺寸用 root.minsize() 兜底，再 SetWindowPos。"""
+        st = getattr(self, "_win_resizing", None)
+        if not st:
+            return
+        L, T, R, B = st["rect"]
+        dx = int(cx) - st["cx"]
+        dy = int(cy) - st["cy"]
+        hit = st["hit"]
+        if hit in (_HT_LEFT, _HT_TOPLEFT, _HT_BOTTOMLEFT):
+            L += dx
+        elif hit in (_HT_RIGHT, _HT_TOPRIGHT, _HT_BOTTOMRIGHT):
+            R += dx
+        if hit in (_HT_TOP, _HT_TOPLEFT, _HT_TOPRIGHT):
+            T += dy
+        elif hit in (_HT_BOTTOM, _HT_BOTTOMLEFT, _HT_BOTTOMRIGHT):
+            B += dy
+        try:
+            mw, mh = self.root.minsize()
+        except Exception:
+            mw, mh = 840, 600
+        mw, mh = int(mw or 0), int(mh or 0)
+        if R - L < mw:
+            if hit in (_HT_LEFT, _HT_TOPLEFT, _HT_BOTTOMLEFT):
+                L = R - mw
+            else:
+                R = L + mw
+        if B - T < mh:
+            if hit in (_HT_TOP, _HT_TOPLEFT, _HT_TOPRIGHT):
+                T = B - mh
+            else:
+                B = T + mh
+        out = (L, T, R - L, B - T)
+        if out == st.get("last"):
+            return
+        st["last"] = out
+        try:
+            _user32.SetWindowPos(self._hwnd, None, out[0], out[1], out[2], out[3],
+                                 _SWP_NOZORDER | _SWP_NOACTIVATE)
+        except Exception:
+            pass
+
+    def _resize_end(self):
+        self._win_resizing = None
+        try:
+            if _user32.GetCapture() == self._hwnd:
+                _user32.ReleaseCapture()
+        except Exception:
+            pass
+        try:
+            self.root.after(0, self._redraw_header_all)
+        except Exception:
+            pass
+
+    def _win_minimize(self):
+        try:
+            if getattr(self, "_frameless", False) and getattr(self, "_hwnd", 0):
+                _user32.ShowWindow(self._hwnd, 6)          # SW_MINIMIZE
+            else:
+                self.root.iconify()
+        except Exception:
+            pass
+
+    def _win_toggle_max(self):
+        if not (getattr(self, "_frameless", False) and getattr(self, "_hwnd", 0)):
+            try:
+                self.root.state("zoomed" if self.root.state() != "zoomed" else "normal")
+            except Exception:
+                pass
+            return
+        try:
+            if getattr(self, "_win_max", False):
+                _user32.ShowWindow(self._hwnd, 9)          # SW_RESTORE
+                self._win_max = False
+                g = getattr(self, "_win_before_max", None)
+                if g:
+                    self.root.after(20, lambda gg=g: self._safe_geometry(gg))
+            else:
+                self._win_before_max = self.root.geometry()
+                _user32.ShowWindow(self._hwnd, 3)          # SW_MAXIMIZE
+                self._win_max = True
+        except Exception:
+            pass
+        try:
+            self.root.after(60, self._redraw_header_all)
+        except Exception:
+            pass
+
+    def _safe_geometry(self, g):
+        try:
+            if not self._win_max:
+                self.root.geometry(g)
+        except Exception:
+            pass
+
+    def _redraw_header_all(self):
+        """窗口尺寸/状态变了以后重画标题栏（按钮的「最大化/还原」图标要跟着变）"""
+        try:
+            self._draw_header()
+        except Exception:
+            pass
+        try:
+            self._schedule_glass()
+        except Exception:
+            pass
+
+    def _title_drag_start(self, e):
+        """按住标题栏空白处拖动窗口（按钮区 / B站链接不启动拖动）"""
+        if not getattr(self, "_frameless", False):
+            return
+        try:
+            w = e.widget.winfo_width()
+        except Exception:
+            w = 1000
+        if e.y <= 44 and e.x >= w - 150:
+            return
+        try:
+            cur = self.root.tk.call("find_withtag", "bili") and e.widget.find_withtag("current")
+            if cur and "bili" in e.widget.gettags(cur[0]):
+                return
+        except Exception:
+            pass
+        self._drag_dx = e.x_root - self.root.winfo_rootx()
+        self._drag_dy = e.y_root - self.root.winfo_rooty()
+
+    def _title_drag_move(self, e):
+        if getattr(self, "_drag_dx", None) is None:
+            return
+        if getattr(self, "_win_max", False):
+            return
+        try:
+            self.root.geometry("+%d+%d" % (e.x_root - self._drag_dx, e.y_root - self._drag_dy))
+        except Exception:
+            pass
+
+    def _title_drag_end(self, _e=None):
+        self._drag_dx = None
+        self._drag_dy = None
+
+    def _wbtn_hover(self, cv, tag, kind):
+        """按钮 hover：底色变色（关闭用红色）；离开恢复透明"""
+        try:
+            if kind is None:
+                cv.itemconfigure(tag, fill="")
+            elif kind == "close":
+                cv.itemconfigure(tag, fill="#e81123")
+            else:
+                cv.itemconfigure(tag, fill=aq_theme.mix(self.C_HEAD_BG, self.C_HEAD_TXT, 0.16))
+        except Exception:
+            pass
+
+    def _draw_win_buttons(self, cv, w, h):
+        """在标题栏画布右上角画三个窗口控制按钮（— □ ✕）。"""
+        BW, BH, GAP = 44, 30, 0
+        x0 = w - 6 - BW * 3
+        y0 = 8
+        hover = aq_theme.mix(self.C_HEAD_BG, self.C_HEAD_TXT, 0.16)
+        fg = self.C_HEAD_TXT
+        for i, (name, tip) in enumerate((("min", "最小化"), ("max", "最大化/还原"), ("close", "关闭"))):
+            bx = x0 + i * (BW + GAP)
+            tag = "wbtn_" + name
+            # 底块（透明：用标题栏底色 = 不留痕；hover 时才填色）
+            cv.create_rectangle(bx + 2, y0, bx + BW - 2, y0 + BH, fill="", outline="", tags=(tag,))
+            mx = bx + BW // 2
+            my = y0 + BH // 2
+            if name == "min":
+                cv.create_line(mx - 6, my + 1, mx + 6, my + 1, fill=fg, width=1.4, tags=(tag,))
+            elif name == "max":
+                if getattr(self, "_win_max", False):
+                    cv.create_rectangle(mx - 6, my - 5, mx + 2, my + 3, outline=fg, width=1.2, tags=(tag,))
+                    cv.create_line(mx - 2, my - 5, mx - 2, my - 8, mx + 6, my - 8, mx + 6, my, fill=fg, width=1.2, tags=(tag,))
+                else:
+                    cv.create_rectangle(mx - 6, my - 5, mx + 6, my + 5, outline=fg, width=1.2, tags=(tag,))
+            else:
+                cv.create_line(mx - 6, my - 6, mx + 6, my + 6, fill=fg, width=1.4, tags=(tag,))
+                cv.create_line(mx + 6, my - 6, mx - 6, my + 6, fill=fg, width=1.4, tags=(tag,))
+
 
     def _load_title_icon(self):
         """标题栏图标：tk 原生 PhotoImage（挂 self 防 GC，打包后也不会空白）"""
@@ -583,11 +1229,19 @@ class App:
 
         返回 (outer, body)。outer 已 pack 到 parent 上。
         """
+        glass = aq_theme.is_glass(getattr(self, "_theme_id", ""))
         outer = tk.Frame(parent, bg=self.C_SHADOW)
         outer.pack(fill=fill, expand=expand, padx=padx, pady=pady)
         body = tk.Frame(outer, bg=self.C_CARD, highlightbackground=self.C_BORDER,
                         highlightthickness=1)
         body.pack(fill="both", expand=True, padx=(0, 2), pady=(0, 3))
+        if glass:
+            # ★ 液态玻璃（2026-12-29）：卡片上沿一条冷光高光 —— 模拟玻璃边折射的白边
+            try:
+                hl = aq_theme.mix(self.C_CARD, "#ffffff", 0.30)
+                tk.Frame(outer, bg=hl, height=1).place(relx=0, rely=0, relwidth=1)
+            except Exception:
+                pass
         return outer, body
 
     def _card_title(self, body, title, hint="", pady=(10, 2), pad=14):
@@ -737,6 +1391,22 @@ class App:
         self._head_h = h
         self._ui_top.append(cv)
         cv.bind("<Configure>", lambda e: self._schedule_head_redraw())
+        # ★ 2026-12-29 自绘窗口控制区：拖动标题栏移动窗口；三键的 tag 绑定只在这里绑一次
+        try:
+            cv.bind("<Button-1>", self._title_drag_start)
+            cv.bind("<B1-Motion>", self._title_drag_move)
+            cv.bind("<ButtonRelease-1>", self._title_drag_end)
+            cv.tag_bind("wbtn_min", "<Button-1>", lambda e: self._win_minimize())
+            cv.tag_bind("wbtn_max", "<Button-1>", lambda e: self._win_toggle_max())
+            cv.tag_bind("wbtn_close", "<Button-1>", lambda e: self.on_exit())
+            cv.tag_bind("wbtn_min", "<Enter>", lambda e: self._wbtn_hover(cv, "wbtn_min", "min"))
+            cv.tag_bind("wbtn_min", "<Leave>", lambda e: self._wbtn_hover(cv, "wbtn_min", None))
+            cv.tag_bind("wbtn_max", "<Enter>", lambda e: self._wbtn_hover(cv, "wbtn_max", "max"))
+            cv.tag_bind("wbtn_max", "<Leave>", lambda e: self._wbtn_hover(cv, "wbtn_max", None))
+            cv.tag_bind("wbtn_close", "<Enter>", lambda e: self._wbtn_hover(cv, "wbtn_close", "close"))
+            cv.tag_bind("wbtn_close", "<Leave>", lambda e: self._wbtn_hover(cv, "wbtn_close", None))
+        except Exception:
+            pass
         self._draw_header()
 
     def _schedule_head_redraw(self):
@@ -764,12 +1434,37 @@ class App:
             w = 1000
         h = self._head_h
         cv.delete("all")
-        try:
-            self._head_grad = aq_theme.hgradient(w, h, self.C_HEAD_BG, self.C_HEAD_BG2,
-                                                 master=cv)
-            cv.create_image(0, 0, image=self._head_grad, anchor="nw")
-        except Exception:
-            cv.configure(bg=self.C_HEAD_BG)
+        _glass = aq_theme.is_glass(getattr(self, "_theme_id", ""))
+        if _glass:
+            # ★ 液态玻璃：标题栏铺 PIL 预合成的「深空渐变 + 冷光团」底图
+            try:
+                ph = aq_theme.glass_backdrop(w, h, master=cv, variant="header",
+                                             tid=getattr(self, "_theme_id", None))
+                if ph is not None:
+                    self._head_grad = ph
+                    cv.create_image(0, 0, image=ph, anchor="nw")
+                else:
+                    raise RuntimeError("no pil")
+            except Exception:
+                try:
+                    self._head_grad = aq_theme.hgradient(w, h, self.C_HEAD_BG,
+                                                         self.C_HEAD_BG2, master=cv)
+                    cv.create_image(0, 0, image=self._head_grad, anchor="nw")
+                except Exception:
+                    cv.configure(bg=self.C_HEAD_BG)
+            # 玻璃高光：顶部一条淡白细线
+            try:
+                cv.create_rectangle(0, 0, w, 1, fill=aq_theme.mix(self.C_HEAD_BG, "#ffffff", 0.22),
+                                    outline="")
+            except Exception:
+                pass
+        else:
+            try:
+                self._head_grad = aq_theme.hgradient(w, h, self.C_HEAD_BG, self.C_HEAD_BG2,
+                                                     master=cv)
+                cv.create_image(0, 0, image=self._head_grad, anchor="nw")
+            except Exception:
+                cv.configure(bg=self.C_HEAD_BG)
         # 底部强调线 + 左侧短竖条
         cv.create_rectangle(0, h - 2, w, h, fill=self.C_HEAD_LINE, outline="")
         cv.create_rectangle(0, int(h * 0.24), 4, int(h * 0.76), fill=self.C_ACCENT,
@@ -799,9 +1494,17 @@ class App:
                     lambda e: (cv.itemconfigure("bili", fill=self.C_HEAD_SUB),
                                cv.configure(cursor="")))
         # 右侧：实时时钟（主题入口只留在设置里，主界面不再放🎨）
-        cv.create_text(w - 24, h // 2, anchor="e", fill=self.C_CLOCK,
+        # ★ 2026-12-29：右上角留给窗口控制按钮（3 × 44px），时钟左移到按钮左侧
+        _right = 168 if getattr(self, "_frameless", False) else 24
+        cv.create_text(w - _right, h // 2, anchor="e", fill=self.C_CLOCK,
                        font=("Consolas", 12, "bold"), tags=("clock",),
                        text=self.clock_var.get())
+        # ★ 2026-12-29：右上角自绘窗口控制按钮
+        if getattr(self, "_frameless", False):
+            try:
+                self._draw_win_buttons(cv, w, h)
+            except Exception:
+                pass
 
     def _set_clock(self, txt):
         cv = getattr(self, "_head_cv", None)
@@ -827,6 +1530,32 @@ class App:
         body = tk.Frame(root, bg=self.C_BG)
         body.pack(fill="x", padx=14, pady=(12, 0))
         self._ui_top.append(body)
+
+        # ===== 0. 画风快切（2026-12-29）：一键在「经典画风 ⇄ 液态玻璃」之间切换 =====
+        _, _sty = self._card(body, pady=(0, 10))
+        _srow = tk.Frame(_sty, bg=self.C_CARD)
+        _srow.pack(fill="x", padx=14, pady=7)
+        tk.Label(_srow, text="🎨 画风", bg=self.C_CARD, fg=self.C_ACCENT,
+                 font=aq_theme.FONT_BOLD).pack(side="left", padx=(0, 10))
+        _is_g = aq_theme.is_glass(self._theme_id)
+        if _is_g:
+            _tg_t, _tg_txt = "aq", "⇄ 一键切换到经典画风"
+        else:
+            _tg_t = getattr(self, "_glass_last", None) or aq_theme.GLASS_ID
+            _tg_txt = "⇄ 一键切换到液态玻璃"
+        self._btn(_srow, _tg_txt, lambda t=_tg_t: self._apply_theme(t),
+                  kind="primary").pack(side="left", padx=(0, 10))
+        tk.Frame(_srow, bg=self.C_DIVIDER, width=1, height=22).pack(side="left", padx=(0, 10))
+        # 直接点选：经典 + 5 款玻璃变体（短名）
+        _b0 = self._btn(_srow, "经典", lambda: self._apply_theme("aq"),
+                        kind="soft" if _is_g else "primary", padx=10, pady=4)
+        _b0.pack(side="left", padx=(0, 5))
+        for _gid in aq_theme.GLASS_IDS:
+            _act = (self._theme_id == _gid)
+            _gb = self._btn(_srow, _GLASS_SHORT.get(_gid, _gid),
+                            lambda g=_gid: self._apply_theme(g),
+                            kind="primary" if _act else "soft", padx=10, pady=4)
+            _gb.pack(side="left", padx=(0, 5))
 
         # ===== 1. 账号卡片 =====
         _, acc = self._card(body, pady=(0, 10))
@@ -876,7 +1605,10 @@ class App:
             ("📖 绑定教程", self.show_tutorial),
             ("🔑 登录账号", self.login_account),
             ("📋 粘贴 Cookie", self.paste_cookie),
-            ("🔬 制造台", self.show_craft_tree),
+            # ★ 2026-12-29 应用户要求隐藏「制造台」入口：
+            #   代码与 aq_craft_tree.py 全部保留（show_craft_tree / 设置里的制造台卡片都在），
+            #   只是主界面不再显示这个按钮。想恢复就把下面这行注释去掉。
+            # ("🔬 制造台", self.show_craft_tree),
         )
         for i, (label, cmd) in enumerate(acts2):
             b = self._btn(row2, label, cmd, kind="soft")
@@ -996,12 +1728,21 @@ class App:
             self.root.after(60, self._draw_header)
         except Exception:
             pass
+        # ★ 2026-12-29 重建后玻璃底图要重新压到最底层（重新建出来的控件是后加的，会盖住它）
+        try:
+            if self._glass_on():
+                self._glass_bg = None
+                self.root.after(40, self._paint_glass_bg)
+        except Exception:
+            pass
 
     # ---------- 主题切换与主题中心 ----------
     def _save_theme_setting(self):
         try:
             d = self._load_settings()
             d["theme_id"] = self._theme_id
+            if aq_theme.is_glass(self._theme_id):
+                d["last_glass_theme"] = self._theme_id
             # ★ 2026-12-06 补漏：切到「自定义」时三色必须一起落盘。
             #   以前这里只写 theme_id，用户点「应用并保存」当场变色是好的，
             #   但 custom_theme 从头到尾没写进 settings.json，
@@ -1027,7 +1768,20 @@ class App:
             return
         self._theme_id = tid
         self.T = aq_theme.get(tid)
+        if aq_theme.is_glass(tid):
+            self._glass_last = tid          # 记住当前玻璃变体，供「经典 ⇄ 玻璃」快速切换用
         self._bind_palette()
+        # ★ 2026-12-29 液态玻璃：切到玻璃就画底图，切走就把底图藏掉（否则旧底图盖在新主题上）
+        try:
+            if aq_theme.is_glass(tid):
+                self._paint_glass_bg()
+            else:
+                cv = getattr(self, "_glass_cv", None)
+                if cv is not None and cv.winfo_exists():
+                    cv.place_forget()
+                self._glass_bg = None
+        except Exception:
+            pass
         self._save_theme_setting()
         aq_theme.apply_ttk(self.root, self.T)
         # 制造台是单例 + 自带深色画布，换肤后关掉，下次点开就是新强调色
@@ -1752,6 +2506,7 @@ class App:
             _c = getattr(self, "_custom_cfg", None)
             d["custom_theme"] = (dict(_c) if isinstance(_c, dict)
                                  else aq_theme.custom_theme_cfg(None))
+            d["splash_enabled"] = bool(self.splash_enabled_var.get())
             d["log_clean_enabled"] = bool(self.log_clean_var.get())
             d["log_keep_days"] = self._norm_days(self.log_keep_var.get(), 30)
             d["log_clean_every_days"] = self._norm_days(self.log_every_var.get(), 30)
@@ -3166,6 +3921,11 @@ class App:
             # ★ 手动点了「一键全自动」= 今天已完整跑过 → 记账，
             #   否则晚上开机 / 计划任务会再跑一遍全套（2026-12-03 统一口径）
             self._mark_full_done(ok)
+            if any(sc == "aq_refresh_shop.py" for _, sc in steps):
+                try:
+                    self._notify_shop_keys_async()
+                except Exception:
+                    pass
             if self.notify_done_var.get():
                 msg = ("全部步骤执行成功：\n\n%s" % "、".join(l for l, _ in steps)
                        if ok else "有步骤报错了，详情看主界面日志。")
@@ -3260,10 +4020,77 @@ class App:
             except Exception as e:
                 self._last_code = 1
                 self.append("  [异常] %r" % (e,))
+        # ★★ 2026-12-29：跑完「刷新商店」→ 后台查一次今天商店有没有刷出钥匙，
+        #   刷出就提示（不需要商店窗口开着）。同一批钥匙只提示一次。
+        if script == "aq_refresh_shop.py":
+            try:
+                self._notify_shop_keys_async()
+            except Exception:
+                pass
 
     # ---------- 商店 ----------
     def _account_files(self):
         return sorted([f for f in glob.glob(os.path.join(CONFIG_DIR, "aq_cookie*.json")) if "_tmp_" not in os.path.basename(f)])
+
+    def _show_key_alert(self, keys, parent=None):
+        """主界面提示：商店刷出钥匙（日志 + 状态行 + 响铃 + 弹窗）"""
+        names = "、".join("%s ×%s" % (k["name"], k["num"]) for k in keys)
+        try:
+            self.append("🔑 商店刷出钥匙 %d 件：%s" % (len(keys), names))
+            self.status.set("🔑 商店刷出钥匙 %d 件：%s" % (len(keys), names))
+        except Exception:
+            pass
+        try:
+            self.root.bell()
+        except Exception:
+            pass
+        msg = "今日商店刷出了 %d 件钥匙：\n\n%s" % (len(keys), names)
+        try:
+            messagebox.showinfo("🔑 商店刷出钥匙", msg,
+                                parent=parent or self.root)
+        except Exception:
+            pass
+
+    def _notify_shop_keys_async(self, path=None):
+        """后台看一眼商店：刷出钥匙就提示（用于「刷新商店」任务跑完 / 一键全自动跑完）。
+
+        ★ 不需要商店窗口开着 —— 刷新脚本跑在子进程里，只有这里主动查询才知道刷出了什么。
+        同一个账号、同一天、同一批钥匙只提示一次（_shop_key_already_notified）。
+        """
+        def work():
+            try:
+                p = path
+                if not p:
+                    files = self._account_files()
+                    if not files:
+                        return
+                    p = files[0]
+                env = dict(os.environ)
+                env["PYTHONIOENCODING"] = "utf-8"
+                out = subprocess.run(
+                    [PY, os.path.join(TOOLS, "aq_shop_view.py"), p, "--json"],
+                    capture_output=True, text=True, encoding="utf-8",
+                    errors="replace", creationflags=NO_WINDOW, env=env, timeout=90)
+                data = None
+                for line in reversed((out.stdout or "").strip().splitlines()):
+                    line = line.strip()
+                    if line.startswith("{"):
+                        data = json.loads(line)
+                        break
+                if not data:
+                    return
+                keys = _shop_key_items(data.get("trades") or [])
+                if not keys:
+                    return
+                openid = _cfg_openid(p)
+                sig = _shop_key_sig(keys)
+                if _shop_key_already_notified(openid, sig):
+                    return
+                _shop_key_mark_notified(openid, sig)
+                self.root.after(0, lambda k=keys: self._show_key_alert(k))
+            except Exception:
+                pass
+        threading.Thread(target=work, daemon=True).start()
 
     def show_shop(self):
         # ★ 单例：重复点不新建窗口、不重复加载；已开着就抬到前面
@@ -3456,8 +4283,9 @@ class App:
                         pass
                 img_lbl.after(0, _fail)
 
-        def render_data(data, cdate=None):
-            """渲染一份数据（缓存或实时的都行）"""
+        def render_data(data, cdate=None, key_pop=False):
+            """渲染一份数据（缓存或实时的都行）；key_pop=True 时刷出钥匙会额外弹窗"""
+
             try:
                 self._shop_imgs.clear()      # ★ 释放上一批图片对象
             except Exception:
@@ -3466,6 +4294,32 @@ class App:
             trades = data.get("trades") or []
             tag = ("  · 缓存 %s" % cdate) if cdate else ""
             status.configure(text="今天已刷新：%s    共 %d 件%s" % (data.get("has_refreshed"), len(trades), tag))
+            # ★★ 2026-12-29 新增：今天商店刷出钥匙 → 横幅 + 弹窗提醒（同一账号同一天同一批只弹一次）
+            try:
+                _keys = _shop_key_items(trades)
+                if _keys:
+                    _knames = "、".join("%s ×%s" % (k["name"], k["num"]) for k in _keys)
+                    _banner = tk.Frame(inner, bg=self.C_ACCENT_SOFT, highlightbackground=self.C_ACCENT,
+                                       highlightthickness=1)
+                    _banner.grid(row=0, column=0, columnspan=3, sticky="ew", padx=4, pady=(0, 4))
+                    tk.Label(_banner, text="🔑 今日商店刷出钥匙 %d 件：%s" % (len(_keys), _knames),
+                             bg=self.C_ACCENT_SOFT, fg=self.C_ACCENT, anchor="w",
+                             font=(aq_theme.FONT_FAMILY, 10, "bold")).pack(side="left", padx=10, pady=6)
+                    self.append("🔑 商店刷出钥匙 %d 件：%s" % (len(_keys), _knames))
+                    if key_pop:
+                        try:
+                            messagebox.showinfo(
+                                "🔑 商店刷出钥匙",
+                                "今日商店刷出了 %d 件钥匙：\n\n%s\n\n打开「🛒 商店商品」可看兑换所需材料。"
+                                % (len(_keys), _knames), parent=win)
+                        except Exception:
+                            pass
+                    _kgrid = 1
+                else:
+                    _kgrid = 0
+            except Exception:
+                _kgrid = 0
+                _keys = []
             if not trades:
                 tk.Label(inner, text="今天没有商品", bg=self.C_BG,
                          font=(aq_theme.FONT_FAMILY, 11)).pack(pady=30)
@@ -3479,7 +4333,7 @@ class App:
                 pass
             tasks = []
             for i, t in enumerate(trades, 1):
-                lbl, urls, ex_tasks = add_card(i, t, row=(i - 1) // COLS, col=(i - 1) % COLS)
+                lbl, urls, ex_tasks = add_card(i, t, row=(i - 1) // COLS + _kgrid, col=(i - 1) % COLS)
                 if urls:
                     tasks.append((lbl, urls, 72))
                 tasks.extend(ex_tasks)
@@ -3513,7 +4367,7 @@ class App:
             # ★★ 核心规则：今天【已经刷新过】-> 数据不会再变，直接吃缓存，一次请求都不发
             if (not force) and cached and cdate == _today and _refreshed:
                 try:
-                    render_data(cached, cdate)
+                    render_data(cached, cdate, key_pop=True)
                 except Exception:
                     status.configure(text="渲染缓存失败")
                     return
@@ -3557,7 +4411,8 @@ class App:
                         pass
 
                     def render():
-                        render_data(data, None)
+                        _refreshed_now = data.get("has_refreshed") in (True, 1, "true", "True")
+                        render_data(data, None, key_pop=_refreshed_now)
                     win.after(0, render)
                 except Exception as e:
                     def err():
@@ -4510,6 +5365,9 @@ class App:
         tk.Label(c5, text=" / ".join(aq_theme.get(t)["name"] for t in aq_theme.ids()),
                  bg=self.C_CARD, fg=self.C_MUTED,
                  font=aq_theme.FONT_XS).pack(anchor="w")
+        # ★ 2026-12-29：启动加载画面可开可关（settings.json → splash_enabled）
+        self._check(c5, "启动时显示加载画面（关掉就直接进主界面）",
+                    self.splash_enabled_var).pack(anchor="w", pady=(6, 0))
 
         # 版本与更新（2026-12-06 晚）
         c7 = card("版本与更新", "启动时自动看有没有新版")
@@ -5241,6 +6099,27 @@ def _acquire_instance_mutex():
         return False
 
 
+def _read_settings_raw():
+    """不依赖 App 实例读 settings.json（main() 里在建界面之前就要用）"""
+    try:
+        with open(os.path.join(CONFIG_DIR, "settings.json"), encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
+
+def _splash_enabled():
+    """启动加载画面开关：settings.json → splash_enabled（默认开）"""
+    return bool(_read_settings_raw().get("splash_enabled", True))
+
+
+def _splash_theme():
+    """启动画面跟随当前玻璃变体（不是玻璃主题就用默认深空）"""
+    tid = _read_settings_raw().get("theme_id")
+    return tid if aq_theme.is_glass(tid) else None
+
+
 def main():
     # ★ 开机后台跑：不建窗口、不加载界面
     if "--bootrun" in sys.argv:
@@ -5256,7 +6135,32 @@ def main():
             root.withdraw()
         except Exception:
             pass
-    app = App(root)
+    # ★★ 2026-12-29 启动加载画面（用户要求）：先显示带进度的启动画面，加载完再进主窗口。
+    #   静默模式（--silent）和截图预览（--ui-preview）不弹。
+    splash = None
+    if not silent and "--ui-preview" not in sys.argv and _splash_enabled():
+        try:
+            root.withdraw()                  # 先藏住空主窗，等加载完再露出来
+            import aq_splash
+            splash = aq_splash.Splash(root, APP_VERSION, tid=_splash_theme())
+        except Exception:
+            splash = None
+            try:
+                root.deiconify()
+            except Exception:
+                pass
+    app = App(root, splash=splash)
+    if not silent:
+        try:
+            root.deiconify()
+            root.lift()
+        except Exception:
+            pass
+    if splash is not None:
+        try:
+            root.after(420, splash.close)    # 让「加载完成」露一下脸再收
+        except Exception:
+            splash.close()
     if silent:
         try:
             app.silent_mode = True

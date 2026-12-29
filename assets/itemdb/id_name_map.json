@@ -1,4 +1,20 @@
 {
+ "104010001": {
+  "name": "M67破片手榴弹",
+  "short": "M67手榴弹",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/104010001/default.png",
+  "desc": "采用小型预制破片的手榴弹，爆炸时可以使钢制外壳碎裂成极小块的破片，伤害范围大，但对护甲的穿透能力较为一般。",
+  "weight": "1"
+ },
+ "104020001": {
+  "name": "M18烟雾弹",
+  "short": "烟雾弹",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/104020001/default.png",
+  "desc": "能够制造浓烟区域用来掩护战斗人员或者特定目标。",
+  "weight": "1"
+ },
  "104030001": {
   "name": "Z3震撼弹",
   "short": "震撼弹",
@@ -15,6 +31,198 @@
   "desc": "能够制造一片大范围强光，直视它爆炸的人在没有防护的情况下会短时间失明。",
   "weight": "1"
  },
+ "104050001": {
+  "name": "燃烧瓶",
+  "short": "燃烧瓶",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/104050001/default.png",
+  "desc": "装满了液态燃料的玻璃瓶，点燃投掷出去可以制造一片燃烧的区域。",
+  "weight": "0"
+ },
+ "104070001": {
+  "name": "GLI F4催泪烟雾弹",
+  "short": "催泪弹",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/104070001/default.png",
+  "desc": "催泪烟雾弹，吸入后会刺激肺部，导致剧烈咳嗽，眼睛接触后会导致灼伤，视力暂时性受损。",
+  "weight": "1"
+ },
+ "104080001": {
+  "name": "GHO 2进攻手榴弹",
+  "short": "进攻手榴弹",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/104080001/default.png",
+  "desc": "无破片的进攻型手榴弹，装填了大量的火药，爆炸后会产生强烈的冲击波，可以伤害到掩体后的敌人，并且使敌人产生长时间的耳鸣，减速效果。",
+  "weight": "1"
+ },
+ "104090001": {
+  "name": "MK II破片手榴弹",
+  "short": "MK2手榴弹",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/104090001/default.png",
+  "desc": "以外壳上的大块预制破片作为主要伤害手段的手榴弹，因此对护甲的穿透力更高。",
+  "weight": "0.59"
+ },
+ "201010002": {
+  "name": "铝制垂直前握把",
+  "short": "铝制前握把",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/201010002/default.png",
+  "desc": "这种机械打造的铝制前握把可以装在导轨上，它能够在武器射击时提供更好的枪身控制。",
+  "weight": "0"
+ },
+ "201010003": {
+  "name": "合金战术前握把",
+  "short": "合金前握把",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/201010003/default.png",
+  "desc": "由轻量级合金材质打造的超轻型战术握把。",
+  "weight": "0"
+ },
+ "201010006": {
+  "name": "B25斜向前握把",
+  "short": "斜向前握把",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/201010006/default.png",
+  "desc": "这种斜向的握把能够让使用者更加舒适地控制武器。",
+  "weight": "0"
+ },
+ "201010010": {
+  "name": "RK 0控制型前握把",
+  "short": "RK0前握把",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/201010010/default.png",
+  "desc": "为射击提供了更好的作战控制。",
+  "weight": "0"
+ },
+ "201020013": {
+  "name": "骨架轻型AR后握把",
+  "short": "骨架AR轻握",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/201020013/default.png",
+  "desc": "轻型骨架手枪握把，设计符合战术动力学，适用于各类兼容AR 15握把的武器。",
+  "weight": "0.07"
+ },
+ "201020015": {
+  "name": "KGB轻型AK后握把",
+  "short": "KGB轻型后握",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/201020015/default.png",
+  "desc": "格勒产AK系列特制握把，能提供良好的抓力。",
+  "weight": "0.07"
+ },
+ "201030213": {
+  "name": "T951 3倍瞄准镜",
+  "short": "T951瞄具",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/201030213/default.png",
+  "desc": "T951专用3倍瞄准镜，适用于中距离精准作战，在近距离也有不错的表现。",
+  "weight": "0"
+ },
+ "201040104": {
+  "name": "卡宾轻型枪托",
+  "short": "卡宾轻型托",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/201040104/default.png",
+  "desc": "为AR15、M16设计的可替换卡宾型枪托，拥有黑色和灰土色两个款式。\n",
+  "weight": "0.35"
+ },
+ "201040110": {
+  "name": "FA第三代步枪精确枪托",
+  "short": "FA精准托",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/201040110/default.png",
+  "desc": "产自FA的第三代步枪精确枪托。",
+  "weight": "1"
+ },
+ "201040117": {
+  "name": "莫辛卡宾狙击型木制枪托",
+  "short": "莫辛卡宾托",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/201040117/default.png",
+  "desc": "莫辛纳甘卡宾型木制枪托。",
+  "weight": "1.46"
+ },
+ "201040122": {
+  "name": "FAL托芯转接器",
+  "short": "FAL转接器",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/201040122/default.png",
+  "desc": "可供FAL安装枪托托芯的专用转接器，由FA公司生产。",
+  "weight": "0"
+ },
+ "201040124": {
+  "name": "MP5经典伸缩枪托",
+  "short": "MP5经典托",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/201040124/default.png",
+  "desc": "老型号MP5配置的伸缩式枪托，赫尔卡早期产品。",
+  "weight": "1"
+ },
+ "201040148": {
+  "name": "FA沙漠色二代伸缩枪托",
+  "short": "二代沙伸缩托",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/201040148/default.png",
+  "desc": "由FA最新研制的第二代可伸缩式枪托，沙漠色版本。",
+  "weight": "1"
+ },
+ "201040149": {
+  "name": "AR缓冲枪托",
+  "short": "AR缓冲托",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/201040149/default.png",
+  "desc": "零界点公司为AR系列设计的枪托，减少武器的整体大小和后坐力缓冲，有沙漠色和黑色款式，具有折叠功能。",
+  "weight": "1"
+ },
+ "201040168": {
+  "name": "AK一体枪托",
+  "short": "AK一体托",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/201040168/default.png",
+  "desc": "格勒制式AK系列一体式枪托，能够提供一体型的高效辅助。",
+  "weight": "0"
+ },
+ "201040192": {
+  "name": "MP9折叠枪托",
+  "short": "MP9折叠托",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/201040192/default.png",
+  "desc": "产自FA的MP9冲锋枪专用枪托，具有折叠功能。",
+  "weight": "1"
+ },
+ "201040303": {
+  "name": "AKS适配PT转接器",
+  "short": "AKS转PT",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/201040303/default.png",
+  "desc": "产自格勒集团的AKS系列枪械专用的PT枪托转接器，可以用它来安装PT系列的枪托，具有折叠功能。\n",
+  "weight": "0.1"
+ },
+ "201040417": {
+  "name": "AK系列SF轻型枪托垫",
+  "short": "SF轻型垫",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/201040417/default.png",
+  "desc": "格勒工业为SF轻型后托后托打造的枪托垫。",
+  "weight": "0.1"
+ },
+ "201050104": {
+  "name": "AK102 60发弹匣",
+  "short": "AK102 60",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/201050104/default.png",
+  "desc": "兼容AK100系列武器的60发弹匣，使用5.56×45毫米子弹，由格勒集团生产。",
+  "weight": "0"
+ },
+ "201060309": {
+  "name": "SVD低位导轨",
+  "short": "SVD低轨",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/201060309/default.png",
+  "desc": "格勒采用铝合金打造的低位侧面导轨。",
+  "weight": "0.05"
+ },
  "201060327": {
   "name": "AUG专用上导轨",
   "short": "AUG导轨",
@@ -22,6 +230,22 @@
   "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/201060327/default.png",
   "desc": "赫尔卡产AUG专用上导轨，可安装瞄具。",
   "weight": "0.07"
+ },
+ "201060355": {
+  "name": "T88上导轨",
+  "short": "T88上导轨",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/201060355/default.png",
+  "desc": "T88专用上导轨，可安装瞄具。",
+  "weight": "0.07"
+ },
+ "201070321": {
+  "name": "T88消焰器",
+  "short": "T88消焰",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/201070321/default.png",
+  "desc": "T88专用消焰器，能够降低枪口的火焰。",
+  "weight": "0.15"
  },
  "201080097": {
   "name": "G3延展模块锁护木",
@@ -39,6 +263,14 @@
   "desc": "MCX专用战术护木。",
   "weight": "0.39"
  },
+ "201100057": {
+  "name": "M4特制上机匣",
+  "short": "M4特制匣",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/201100057/default.png",
+  "desc": "国际装备设计生产的M4特制上机匣。",
+  "weight": "0.26"
+ },
  "201100059": {
   "name": "T88导轨上机匣",
   "short": "T88导轨匣",
@@ -46,6 +278,14 @@
   "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/201100059/default.png",
   "desc": "T88专用导轨上机匣。",
   "weight": "0.25"
+ },
+ "201110013": {
+  "name": "FAL专属标准枪管",
+  "short": "FAL中枪管",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/201110013/default.png",
+  "desc": "FA公司为FAL设计的406毫米枪管，支持7.62×51毫米子弹。",
+  "weight": "1.04"
  },
  "201110051": {
   "name": "Vector45卡宾枪管",
@@ -55,6 +295,222 @@
   "desc": "Vector45适用的16英寸零界点产微型冲锋枪卡宾枪管。\n",
   "weight": "0.5"
  },
+ "201110067": {
+  "name": "MDR加长枪管",
+  "short": "MDR长枪管",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/201110067/default.png",
+  "desc": "用于发射5.56×45毫米口径子弹的MDR突击步枪枪管，产自零界点，长度为508毫米。",
+  "weight": "1"
+ },
+ "201110084": {
+  "name": "FAMAS 620毫米枪管",
+  "short": "FAMAS长枪管",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/201110084/default.png",
+  "desc": "FA公司为FAMAS设计生产的620毫米长枪管，使用5.56x45毫米口径弹药。",
+  "weight": "0.8"
+ },
+ "201150006": {
+  "name": "MPX双卡扣拉机柄",
+  "short": "MPX双柄",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/201150006/default.png",
+  "desc": "赫尔卡产MPX标配拉机柄。",
+  "weight": "0.08"
+ },
+ "201150015": {
+  "name": "USAS12高级拉机柄帽",
+  "short": "U12高级帽",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/201150015/default.png",
+  "desc": "USAS12专用高级拉机柄，由弗莱明顿生产。",
+  "weight": "0.04"
+ },
+ "202020002": {
+  "name": "7.62×54毫米 7BT1子弹",
+  "short": "7.62×54 7BT1",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/202020002/default.png",
+  "desc": "7.62×54毫米7BT1子弹。",
+  "weight": "0"
+ },
+ "202080001": {
+  "name": "5.7×28毫米 R37.F子弹",
+  "short": "5.7×28 R37.F",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/202080001/default.png",
+  "desc": "适用于部分武器系统的最新式5.7×28毫米R37.F子弹。",
+  "weight": "0"
+ },
+ "202100003": {
+  "name": "5.45×39毫米 BP子弹",
+  "short": "5.45×39 BP",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/202100003/default.png",
+  "desc": "5.45×39毫米BP子弹，标准规格的穿甲弹之一。",
+  "weight": "0"
+ },
+ "202170001": {
+  "name": "5.8×42毫米 DVC12子弹",
+  "short": "5.8×42 DVC12",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/202170001/default.png",
+  "desc": "5.8×42毫米DVC12子弹。",
+  "weight": "0.02"
+ },
+ "291010002": {
+  "name": "迷你T字阻手器",
+  "short": "T字阻手",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/291010002/default.png",
+  "desc": "T字迷你阻手器，可以有效改善使用护木时的持枪姿势。",
+  "weight": "0.07"
+ },
+ "291040118": {
+  "name": "AK系列GS现代枪托",
+  "short": "GS现代托",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/291040118/default.png",
+  "desc": "格勒工业为AK系步枪打造的GS系列后托，该系列后托采用新式材质，保证了其轻便耐用。",
+  "weight": "1.35"
+ },
+ "291040125": {
+  "name": "191系突击枪托",
+  "short": "191突击托",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/291040125/default.png",
+  "desc": "为突击环境特化打造的，191系武器通用的现代化枪托。",
+  "weight": "0.47"
+ },
+ "291040126": {
+  "name": "ACE现代化枪托",
+  "short": "ACE现代托",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/291040126/default.png",
+  "desc": "ACE突击步枪的现代化枪托。",
+  "weight": "0.47"
+ },
+ "291050020": {
+  "name": "UMP45 45发扩容弹匣",
+  "short": "UMP45 45",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/291050020/default.png",
+  "desc": "UMP45微型冲锋枪专用的45发扩容弹匣。",
+  "weight": "1.35"
+ },
+ "291050021": {
+  "name": "A545 30发透明弹匣",
+  "short": "A545 30",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/291050021/default.png",
+  "desc": "A545配备的30发透明弹匣。",
+  "weight": "1.35"
+ },
+ "291080019": {
+  "name": "Banshee长护木",
+  "short": "Banshee长护",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/291080019/default.png",
+  "desc": "Banshee长护木。",
+  "weight": "0.47"
+ },
+ "291080020": {
+  "name": "ACE现代化护木",
+  "short": "ACE现代护",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/291080020/default.png",
+  "desc": "ACE突击步枪的现代化护木。",
+  "weight": "0.47"
+ },
+ "291080021": {
+  "name": "ACE长护木",
+  "short": "ACE长护木",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/291080021/default.png",
+  "desc": "ACE突击步枪的长护木。",
+  "weight": "0.47"
+ },
+ "301010105": {
+  "name": "冲锋手2型弹挂",
+  "short": "冲锋手2型",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/301010105/default.png",
+  "desc": "格勒制造的标准型军用携行挂具，针对大容量军用步枪的弹匣做出扩容设计。一线战斗人员必备。",
+  "weight": "1"
+ },
+ "301010107": {
+  "name": "926猎手背心",
+  "short": "926猎手",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/301010107/default.png",
+  "desc": "926装备公司生产的专业型野战背心。充分考虑野外作战和生存的需要。可以装载大量弹药和生存物资。",
+  "weight": "2"
+ },
+ "301010108": {
+  "name": "B4战术弹挂",
+  "short": "B4战术",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/301010108/default.png",
+  "desc": "欧特斯制造的军用携行挂具，B3系列的升级款式。可以应对更多使用情况。",
+  "weight": "2"
+ },
+ "301010112": {
+  "name": "FA多功能胸挂",
+  "short": "FA多功能",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/301010112/default.png",
+  "desc": "FA公司生产的多功能战术携行挂具。适合野战单位使用。",
+  "weight": "2"
+ },
+ "301010203": {
+  "name": "勇士重型胸挂甲",
+  "short": "勇士胸挂甲",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/301010203/default.png",
+  "desc": "零界点装备公司生产的勇士系列战术胸挂甲。使用复合材质防弹插板，配合模块化挂具设计。曾经在多个战场历经考验。",
+  "weight": "7"
+ },
+ "301010206": {
+  "name": "TM1胸挂甲",
+  "short": "TM1胸挂甲",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/301010206/default.png",
+  "desc": "零界点装备公司生产的野战型防弹携行背心，挂具容量大且符合人体工学设计，适合野外作战。",
+  "weight": "8"
+ },
+ "301010207": {
+  "name": "TM2胸挂甲",
+  "short": "TM2胸挂甲",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/301010207/default.png",
+  "desc": "TM野战型胸挂甲的升级型号，使用了更先进的防弹材料，同时调整了挂具设计，使用更方便。",
+  "weight": "10"
+ },
+ "301010208": {
+  "name": "哨兵305胸挂甲",
+  "short": "哨兵305",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/301010208/default.png",
+  "desc": "哨兵3系列的高级版本，防护等级提升容量也增加了。仅被精英单位少量装备。",
+  "weight": "10"
+ },
+ "301010211": {
+  "name": "AVS重装弹挂甲",
+  "short": "AVS弹挂甲",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/301010211/default.png",
+  "desc": "FA公司生产的高级军用战术胸挂甲，无可挑剔的保护和便利性。是一种昂贵的王牌装备。",
+  "weight": "7"
+ },
+ "301020006": {
+  "name": "XA4战术背包",
+  "short": "XA4战术包",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/301020006/default.png",
+  "desc": "零界点装备公司生产的XA系列军用战术背囊，模块化储存空间提供了大量容纳空间。",
+  "weight": "1"
+ },
  "301020013": {
   "name": "查普曼军用背包",
   "short": "查普曼军用",
@@ -63,12 +519,100 @@
   "desc": "查普曼装备公司生产的军用多功能背包，野战单位专用。",
   "weight": "1"
  },
+ "301020015": {
+  "name": "AMP7突击背包",
+  "short": "AMP突击包",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/301020015/default.png",
+  "desc": "查普曼装备公司生产的战术突击背包，为精英单位设计。保持极好的人机工学和灵活性同时提供较大的容纳空间。",
+  "weight": "2"
+ },
+ "301020018": {
+  "name": "牛皮背包",
+  "short": "牛皮背包",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/301020018/default.png",
+  "desc": "一款朴实无华的老式牛皮背包，具有强烈的时代气息。虽然稍显陈旧，但是不影响使用。",
+  "weight": "2"
+ },
+ "301020019": {
+  "name": "大型登山背包",
+  "short": "大型登山包",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/301020019/default.png",
+  "desc": "查普曼出品的大型登山背包，透气的材料保证了长时间使用的舒适性。作为野外用具，鲜艳的颜色增加了使用者遇险时的获救概率，但在暗区里，其效果可能恰恰相反。",
+  "weight": "2"
+ },
+ "301030004": {
+  "name": "M32战术耳机",
+  "short": "M32耳机",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/301030004/default.png",
+  "desc": "环球联合通讯公司生产的战术耳机，曾大量装备特勤人员。",
+  "weight": "1"
+ },
+ "301030005": {
+  "name": "Z038战术耳机",
+  "short": "Z038耳机",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/301030005/default.png",
+  "desc": "国际装备公司出品的拾音战术耳机，采用更符合人机工学的结构设计，佩戴的舒适感有很大提升。更大功率的拾音麦克风提高了监听范围。",
+  "weight": "1"
+ },
+ "301040025": {
+  "name": "IND200头盔",
+  "short": "IND200",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/301040025/default.png",
+  "desc": "国际装备公司的IND系列升级款战术头盔，保持了原来的所有优势同时耐久度提高很多。专业人士更加青睐。",
+  "weight": "2"
+ },
+ "301040038": {
+  "name": "56K型直升机头盔",
+  "short": "56K飞行盔",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/301040038/default.png",
+  "desc": "56K型飞行头盔是目前各国直升机单位使用频率最高的款式之一，由国际装备公司设计，外侧加装了颚面部防盾。由于其强悍的外形和出色的性能深受飞行员们的喜爱。",
+  "weight": "2"
+ },
  "301050001": {
   "name": "DK6安保防弹面罩",
   "short": "DK6安保",
   "kind": "dick_prop",
   "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/301050001/default.png",
   "desc": "926装备公司生产的通用型防弹面罩，适用于大部分采用了通用战术接口的安保和军用防弹头盔。防护等级进一步提升的同时保持了足够的轻便和可视度。",
+  "weight": "1"
+ },
+ "301050010": {
+  "name": "SH通用防弹面罩",
+  "short": "SH通用",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/301050010/default.png",
+  "desc": "格勒制造生产的SH通用款防弹面罩。可搭配SH系列头盔中的普通款式使用。",
+  "weight": "1"
+ },
+ "301050011": {
+  "name": "SH65军用面罩B型",
+  "short": "SH65面罩B",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/301050011/default.png",
+  "desc": "同SH65军用头盔搭配使用的一款防护面罩，将玻璃替换为复合材料后进一步提升了防护性能，但也影响了视野。",
+  "weight": "1"
+ },
+ "301050012": {
+  "name": "AN95军用防弹面罩",
+  "short": "AN95面罩",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/301050012/default.png",
+  "desc": "可安装在AN95型头盔上的防弹面罩，材质为高等级防弹玻璃，有效防护从正、侧面袭来的子弹攻击。",
+  "weight": "1"
+ },
+ "301050014": {
+  "name": "DK8军用防弹面罩",
+  "short": "DK8军用",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/301050014/default.png",
+  "desc": "926装备公司在既有防弹面罩的基础上，采取加厚正面防护的形式生产的军用款防弹面罩。防御效果出色，结实耐用，但由于其特殊的连接构造只能用在部分头盔上。",
   "weight": "1"
  },
  "301060003": {
@@ -79,6 +623,54 @@
   "desc": "FA公司生产的军用战术防弹背心，采用了标准化设计和模块防弹插板。可以自由调节尺码，使用方便快捷。",
   "weight": "6"
  },
+ "301150201": {
+  "name": "RAL全面罩防毒面具",
+  "short": "RAL全面罩",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/301150201/default.png",
+  "desc": "零界点公司使用坚固的溴化丁基橡胶生产的面罩，具有出色的密封性与广角视野，能够确保使用者的安全和视野。",
+  "weight": "1"
+ },
+ "301150203": {
+  "name": "SH-3型防毒面具",
+  "short": "SH3面具",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/301150203/default.png",
+  "desc": "格勒制造的通用防毒面具，为方便左撇子士兵，在两侧均设计了可拆卸端口，并附有适配器，便于安装不同型号的过滤器。",
+  "weight": "0.5"
+ },
+ "301150205": {
+  "name": "RAL40高级防毒面具",
+  "short": "RAL40高级",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/301150205/default.png",
+  "desc": "零界点公司制造的双罐式防毒面具，面罩组件由氯化丁基橡胶与 硅胶混合物制成，可防止腐蚀及渗透。拥有高度的灵活性和舒适性，可长时间使用。因其出色的设计而广受欢迎。 ",
+  "weight": "1"
+ },
+ "301150207": {
+  "name": "RAL大目镜防毒面具",
+  "short": "RAL大目镜",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/301150207/default.png",
+  "desc": "零界点公司设计的新一代防毒面具，面罩主体由专有的丁基混合材料制成，大目镜设计使士兵拥有更广阔的视野。",
+  "weight": "1"
+ },
+ "401010002": {
+  "name": "特效止痛药",
+  "short": "特效止痛药",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/401010002/default.png",
+  "desc": "一瓶特效止痛胶囊，通过减少前列腺素的合成缓解疼痛，也可用于治疗感冒发热。",
+  "weight": "0"
+ },
+ "401030202": {
+  "name": "标准军用手术包",
+  "short": "标准手术包",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/401030202/default.png",
+  "desc": "常见的标准军用手术包，便于携带。可在战场上对伤者进行临时创伤治疗，提高使用者生存几率。能够回复中量健康值，还可以保留中量健康值上限。",
+  "weight": "1"
+ },
  "401030204": {
   "name": "STO战地手术套装",
   "short": "STO手术包",
@@ -87,12 +679,108 @@
   "desc": "康兰医药生产的战地手术套装，携带不便，多用于正规战地医院，能够全面修复较大的创口。若正确操作可以多次使用。可回复大量健康值，完全保留健康值上限。",
   "weight": "1"
  },
+ "401040009": {
+  "name": "100D战地医疗包",
+  "short": "100D战地包",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/401040009/default.png",
+  "desc": "专门为救援人员配备的高端医疗包，结实耐用，使用方便，能够快速修复创口。",
+  "weight": "1"
+ },
+ "404020009": {
+  "name": "特力能量棒",
+  "short": "特力能量棒",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/404020009/default.png",
+  "desc": "可以补充能量的棒状食品，主要由碳水化合物、蛋白质组成，专为运动人群量身打造。",
+  "weight": ""
+ },
+ "404020010": {
+  "name": "红阳砂糖",
+  "short": "红阳砂糖",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/404020010/default.png",
+  "desc": "袋装砂糖，由甘蔗汁提炼而成，是物资短缺时期的稀有品。",
+  "weight": ""
+ },
+ "405010906": {
+  "name": "汽车旅馆主客房钥匙",
+  "short": "主客房",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/405010906/default.png",
+  "desc": "汽车旅馆主客房钥匙，用于打开农场汽车旅馆二楼室内的房间，对客房环境有要求的旅客会选择居住，有大量价格不菲的遗留物。",
+  "weight": "0.01"
+ },
+ "408010002": {
+  "name": "打火机",
+  "short": "打火机",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408010002/default.png",
+  "desc": "一个十分常见的打火机。",
+  "weight": ""
+ },
  "408010003": {
   "name": "金属火机",
   "short": "金属火机",
   "kind": "dick_sundries",
   "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408010003/default.png",
   "desc": "野营探险最可靠的伙伴之一，野外生存者的必备帮手。",
+  "weight": ""
+ },
+ "408010004": {
+  "name": "蓝色火药",
+  "short": "蓝色火药",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408010004/default.png",
+  "desc": "含有锡的火药，是制作墨盒的原料。",
+  "weight": ""
+ },
+ "408010006": {
+  "name": "油桶",
+  "short": "油桶",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408010006/default.png",
+  "desc": "空的塑料油桶，可以用来装燃料。",
+  "weight": ""
+ },
+ "408010010": {
+  "name": "绿色火药",
+  "short": "绿色火药",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408010010/default.png",
+  "desc": "在燃烧过程中释放大量能量的特殊火药，非专业人士请勿接触。",
+  "weight": ""
+ },
+ "408010012": {
+  "name": "煤油灯",
+  "short": "煤油灯",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408010012/default.png",
+  "desc": "一盏老旧的煤油灯，可以提供较为稳定的光源。",
+  "weight": ""
+ },
+ "408010015": {
+  "name": "硝化棉",
+  "short": "硝化棉",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408010015/default.png",
+  "desc": "一包捆扎好的硝化棉，是制造弹药的重要原料，干燥保存的同时也需要注意防火。",
+  "weight": ""
+ },
+ "408020004": {
+  "name": "波纹管",
+  "short": "波纹管",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408020004/default.png",
+  "desc": "盥洗室常用的排水管。",
+  "weight": ""
+ },
+ "408020006": {
+  "name": "一盒钉子",
+  "short": "一盒钉子",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408020006/default.png",
+  "desc": "一盒钉子，可以用来搭建帐篷。",
   "weight": ""
  },
  "408020007": {
@@ -103,12 +791,28 @@
   "desc": "一种高分子透明材料，俗称亚克力，具有较好的透明性、化学稳定性、力学性能和耐性。",
   "weight": ""
  },
+ "408020013": {
+  "name": "T型插头",
+  "short": "T型插头",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408020013/default.png",
+  "desc": "电子产品的连接头。",
+  "weight": ""
+ },
  "408020014": {
   "name": "电缆",
   "short": "电缆",
   "kind": "dick_sundries",
   "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408020014/default.png",
   "desc": "增强型电缆，专门用于对强度有极高要求的系统。",
+  "weight": ""
+ },
+ "408020016": {
+  "name": "防弹胶",
+  "short": "防弹胶",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408020016/default.png",
+  "desc": "一种可以防弹的热塑性工程塑料。",
   "weight": ""
  },
  "408020017": {
@@ -119,12 +823,76 @@
   "desc": "由本地公司生产的一袋建筑用水泥。",
   "weight": ""
  },
+ "408020018": {
+  "name": "黄铜管",
+  "short": "黄铜管",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408020018/default.png",
+  "desc": "黄铜制金属管，绝佳的供水管道。",
+  "weight": ""
+ },
+ "408020020": {
+  "name": "钢管",
+  "short": "钢管",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408020020/default.png",
+  "desc": "一根结实的钢管。",
+  "weight": ""
+ },
+ "408020024": {
+  "name": "橡木片",
+  "short": "橡木片",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408020024/default.png",
+  "desc": "由切削打磨加工而成的橡木片，是常见的建筑材料。",
+  "weight": ""
+ },
+ "408020026": {
+  "name": "钯金线材",
+  "short": "钯金线材",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408020026/default.png",
+  "desc": "含有钯金材质的高端线材，线体具有耐高温、耐腐蚀、耐磨损、延展性强等优点，是非常贵重的导电材料。",
+  "weight": ""
+ },
  "408030003": {
   "name": "电源线",
   "short": "电源线",
   "kind": "dick_sundries",
   "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408030003/default.png",
   "desc": "给电脑供电的电源线。",
+  "weight": ""
+ },
+ "408030004": {
+  "name": "显卡",
+  "short": "显卡",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408030004/default.png",
+  "desc": "民用的显卡，有了它，电脑便可以流畅地运行扫雷游戏。",
+  "weight": ""
+ },
+ "408030006": {
+  "name": "CPU风扇",
+  "short": "CPU风扇",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408030006/default.png",
+  "desc": "专门用于CPU降温的风扇。",
+  "weight": ""
+ },
+ "408030007": {
+  "name": "破损的屏幕",
+  "short": "破损的屏幕",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408030007/default.png",
+  "desc": "表面破损的屏幕，其内部仍包含许多有用的微电子零件。",
+  "weight": ""
+ },
+ "408030008": {
+  "name": "完好的屏幕",
+  "short": "完好的屏幕",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408030008/default.png",
+  "desc": "可以作为信号可视化设备，用于监视系统中。",
   "weight": ""
  },
  "408030009": {
@@ -135,12 +903,220 @@
   "desc": "电脑的供电单元，是一种电能转换类的电源。",
   "weight": ""
  },
+ "408030011": {
+  "name": "手写板",
+  "short": "手写板",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408030011/default.png",
+  "desc": "连接计算机的手写绘图输入设备，部分附带键盘模块。",
+  "weight": ""
+ },
+ "408030013": {
+  "name": "固态硬盘",
+  "short": "固态硬盘",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408030013/default.png",
+  "desc": "固态硬盘。用于存储数据，具有极强的读写性能。",
+  "weight": ""
+ },
+ "408030015": {
+  "name": "电容",
+  "short": "电容",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408030015/default.png",
+  "desc": "各种电气电容器，常在电机工程中使用。",
+  "weight": ""
+ },
+ "408030016": {
+  "name": "内存条",
+  "short": "内存条",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408030016/default.png",
+  "desc": "一条价格便宜的内存条。",
+  "weight": ""
+ },
+ "408030017": {
+  "name": "电路板",
+  "short": "电路板",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408030017/default.png",
+  "desc": "电子设备中最常见的组件之一。",
+  "weight": ""
+ },
+ "408030018": {
+  "name": "U盘",
+  "short": "U盘",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408030018/default.png",
+  "desc": "一个大容量U盘，疑似存有重要数据。",
+  "weight": ""
+ },
+ "408030020": {
+  "name": "软盘",
+  "short": "软盘",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408030020/default.png",
+  "desc": "用于储存数据的高性价比选择。",
+  "weight": ""
+ },
+ "408030024": {
+  "name": "vga连接线",
+  "short": "vga连接线",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408030024/default.png",
+  "desc": "海外生产的vga连接线，因为传输效果稳定，被当地专业人士所青睐。",
+  "weight": ""
+ },
+ "408040002": {
+  "name": "D型电池",
+  "short": "D型电池",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408040002/default.png",
+  "desc": "大号D型电池，常用于功率比较大的设备",
+  "weight": ""
+ },
+ "408040003": {
+  "name": "手机电池",
+  "short": "手机电池",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408040003/default.png",
+  "desc": "可重复使用的充电电池。",
+  "weight": ""
+ },
+ "408050001": {
+  "name": "电钻",
+  "short": "电钻",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408050001/default.png",
+  "desc": "一个被遗弃的电钻，充电的接口已经被破坏。",
+  "weight": ""
+ },
+ "408050002": {
+  "name": "卷尺",
+  "short": "卷尺",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408050002/default.png",
+  "desc": "用来测量长度的工具。",
+  "weight": ""
+ },
+ "408050006": {
+  "name": "工具套组",
+  "short": "工具套组",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408050006/default.png",
+  "desc": "电工木工的知己，在战乱地区十分稀有。",
+  "weight": ""
+ },
+ "408050007": {
+  "name": "大力剪",
+  "short": "大力剪",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408050007/default.png",
+  "desc": "当地园林工人用于修剪冗余树枝的工具。",
+  "weight": ""
+ },
+ "408050011": {
+  "name": "管钳",
+  "short": "管钳",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408050011/default.png",
+  "desc": "用于切割水管的管钳。",
+  "weight": ""
+ },
+ "408050012": {
+  "name": "多功能工具",
+  "short": "多功能工具",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408050012/default.png",
+  "desc": "深受当地工人的喜爱。",
+  "weight": ""
+ },
+ "408050016": {
+  "name": "静电胶带",
+  "short": "静电胶带",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408050016/default.png",
+  "desc": "电路作业常用的的静电胶带，适用于粘贴静电敏感器件。",
+  "weight": ""
+ },
+ "408050020": {
+  "name": "火花塞",
+  "short": "火花塞",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408050020/default.png",
+  "desc": "汽油内燃机所使用的火花塞。",
+  "weight": ""
+ },
  "408050023": {
   "name": "高能手电筒",
   "short": "高能手电筒",
   "kind": "dick_sundries",
   "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408050023/default.png",
   "desc": "能照亮黑暗的角落，也能照亮寂静的长夜。",
+  "weight": ""
+ },
+ "408050026": {
+  "name": "液压扳手",
+  "short": "液压扳手",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408050026/default.png",
+  "desc": "使用高强度合金制作的液压扳手，能够在小空间内快速紧固螺栓。",
+  "weight": ""
+ },
+ "408050027": {
+  "name": "缓降器",
+  "short": "缓降器",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408050027/default.png",
+  "desc": "用于安全逃生的缓降器，固定后能够让使用者从高速安全缓速降落至地面。",
+  "weight": ""
+ },
+ "408050028": {
+  "name": "安全锤",
+  "short": "安全锤",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408050028/default.png",
+  "desc": "轻便的安全锤，特殊的尖端锤头设计能够帮助使用者快速击碎硬质表面。",
+  "weight": ""
+ },
+ "408050029": {
+  "name": "便携式千斤顶",
+  "short": "便携式千斤顶",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408050029/default.png",
+  "desc": "小型液压千斤顶，能够满足一定重量范围内物体的抬升需求。",
+  "weight": ""
+ },
+ "408050030": {
+  "name": "通枪工具组",
+  "short": "通枪工具组",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408050030/default.png",
+  "desc": "家用通枪工具组，能够轻松解决管道疏通问题。",
+  "weight": ""
+ },
+ "408050031": {
+  "name": "机油壶",
+  "short": "机油壶",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408050031/default.png",
+  "desc": "外形小巧的机油壶，可以用于家用电器的日常养护。",
+  "weight": ""
+ },
+ "408050032": {
+  "name": "打胶枪",
+  "short": "打胶枪",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408050032/default.png",
+  "desc": "家用胶枪，以手力按压动板实现打胶，但打胶效率偏低。",
+  "weight": ""
+ },
+ "408050034": {
+  "name": "开瓶器",
+  "short": "开瓶器",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408050034/default.png",
+  "desc": "劣质开瓶器，部分握把已开裂，但并不影响使用。",
   "weight": ""
  },
  "408050035": {
@@ -151,12 +1127,76 @@
   "desc": "一个握力式开罐器，金属光泽暗淡，并有部分锈蚀的痕迹，刀口处残留有无法辨认的食物残渣。",
   "weight": ""
  },
+ "408060002": {
+  "name": "杀虫剂",
+  "short": "杀虫剂",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408060002/default.png",
+  "desc": "消灭蟑螂和蚂蚁的利器，别喷到自己的眼睛。",
+  "weight": ""
+ },
+ "408060005": {
+  "name": "管道疏通剂",
+  "short": "管道疏通剂",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408060005/default.png",
+  "desc": "能解决管道内小体积的堵塞物，是针对厨卫管道的清洁产品，",
+  "weight": ""
+ },
+ "408060007": {
+  "name": "卫生纸",
+  "short": "卫生纸",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408060007/default.png",
+  "desc": "一卷干净的双层卫生纸。",
+  "weight": ""
+ },
  "408060009": {
   "name": "咖啡罐",
   "short": "咖啡罐",
   "kind": "dick_sundries",
   "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408060009/default.png",
   "desc": "密封良好的咖啡罐，看起来还可以保存很久。",
+  "weight": ""
+ },
+ "408060011": {
+  "name": "胶水",
+  "short": "胶水",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408060011/default.png",
+  "desc": "用于日常粘合物体，在低温环境下容易结成固体。",
+  "weight": ""
+ },
+ "408060012": {
+  "name": "洗发液",
+  "short": "洗发液",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408060012/default.png",
+  "desc": "甜瓜香味的洗发液。",
+  "weight": ""
+ },
+ "408060013": {
+  "name": "水壶",
+  "short": "水壶",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408060013/default.png",
+  "desc": "普通的金属水壶，外出的人经常用它携带干净的水。",
+  "weight": ""
+ },
+ "408060017": {
+  "name": "紫外线灯",
+  "short": "紫外线灯",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408060017/default.png",
+  "desc": "紫外线灯是一种家用灯泡，发出人眼看不见的光源。",
+  "weight": ""
+ },
+ "408060019": {
+  "name": "扑克牌",
+  "short": "扑克牌",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408060019/default.png",
+  "desc": "一副落满尘灰但未拆封的扑克牌。",
   "weight": ""
  },
  "408060021": {
@@ -167,12 +1207,196 @@
   "desc": "老旧的木制相框，也许曾经保存过珍贵的回忆。",
   "weight": ""
  },
+ "408060024": {
+  "name": "发条小汽车",
+  "short": "发条小汽车",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408060024/default.png",
+  "desc": "深受儿童喜爱的发条小汽车。",
+  "weight": ""
+ },
+ "408060025": {
+  "name": "搪瓷杯",
+  "short": "搪瓷杯",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408060025/default.png",
+  "desc": "坚固且保温的搪瓷杯，是常见的生活物资。",
+  "weight": ""
+ },
+ "408060026": {
+  "name": "化纤",
+  "short": "化纤",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408060026/default.png",
+  "desc": "化学纤维布料，是石油工业的副产品。",
+  "weight": ""
+ },
+ "408060028": {
+  "name": "麻布",
+  "short": "麻布",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408060028/default.png",
+  "desc": "一款由亚麻纤维制成的布料。",
+  "weight": ""
+ },
+ "408060031": {
+  "name": "卷笔刀",
+  "short": "卷笔刀",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408060031/default.png",
+  "desc": "一款用于削铅笔的刀具。",
+  "weight": ""
+ },
+ "408060033": {
+  "name": "棉布",
+  "short": "棉布",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408060033/default.png",
+  "desc": "洁白柔软的棉布，是人们生活中的必需品之一。",
+  "weight": ""
+ },
+ "408060035": {
+  "name": "香水",
+  "short": "香水",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408060035/default.png",
+  "desc": "一瓶进口的纪念款山脉淡香水，使用时需避开眼部。",
+  "weight": ""
+ },
+ "408060036": {
+  "name": "剃须刀",
+  "short": "剃须刀",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408060036/default.png",
+  "desc": "一把简易剃须刀，需配合泡沫并调整接触角度才可达到最优效果。",
+  "weight": ""
+ },
+ "408060038": {
+  "name": "除锈剂",
+  "short": "除锈剂",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408060038/default.png",
+  "desc": "家用除锈剂，可以去除生锈物件表面的铁锈，或者对金属工具进行日常维护。",
+  "weight": ""
+ },
+ "408060039": {
+  "name": "腕表",
+  "short": "腕表",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408060039/default.png",
+  "desc": "当地老牌表厂所制作的普通腕表，质量普通、性价比高，主要面向前来度假、旅游的外来游客。",
+  "weight": ""
+ },
+ "408060041": {
+  "name": "小袋肥料",
+  "short": "小袋肥料",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408060041/default.png",
+  "desc": "海外进口的小袋肥料，性价比高，被当地农户广泛使用。",
+  "weight": ""
+ },
+ "408060042": {
+  "name": "遮雨篷布",
+  "short": "遮雨篷布",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408060042/default.png",
+  "desc": "野外露营时用的遮雨棚布，能够有效应对下雨天气。",
+  "weight": ""
+ },
+ "408060043": {
+  "name": "电影胶片",
+  "short": "电影胶片",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408060043/default.png",
+  "desc": "海外引入的电影胶片，如今已无法正常使用。",
+  "weight": ""
+ },
+ "408060044": {
+  "name": "手持补光灯",
+  "short": "手持补光灯",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408060044/default.png",
+  "desc": "手持型补光灯，在缺乏光照度的环境下进行灯光补偿。",
+  "weight": ""
+ },
+ "408060045": {
+  "name": "一袋种子",
+  "short": "一袋种子",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408060045/default.png",
+  "desc": "一袋作物种子，经由塑料袋进行密封保存。",
+  "weight": ""
+ },
+ "408060047": {
+  "name": "露营灯",
+  "short": "露营灯",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408060047/default.png",
+  "desc": "防水露营灯，能为夜晚的营地提供一个可靠的光源。",
+  "weight": ""
+ },
  "408060051": {
   "name": "铁勺",
   "short": "铁勺",
   "kind": "dick_sundries",
   "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408060051/default.png",
   "desc": "一个稍有折弯的铁勺，勺心处有着大量规律的划痕，似乎有人曾将其当做铁锹使用。",
+  "weight": ""
+ },
+ "408070001": {
+  "name": "注射用葡萄糖",
+  "short": "注射用葡萄糖",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408070001/default.png",
+  "desc": "当地医院常备的输液包，可以维持病人的体液平衡。",
+  "weight": ""
+ },
+ "408070002": {
+  "name": "针管",
+  "short": "针管",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408070002/default.png",
+  "desc": "无菌包装的一次性注射工具。",
+  "weight": ""
+ },
+ "408070005": {
+  "name": "双氧水",
+  "short": "双氧水",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408070005/default.png",
+  "desc": "医用双氧水，一般被医院护士用于快速消毒。",
+  "weight": ""
+ },
+ "408070006": {
+  "name": "医用杂物盒",
+  "short": "医用杂物盒",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408070006/default.png",
+  "desc": "含有诸多医用物品的杂物盒。",
+  "weight": ""
+ },
+ "408070007": {
+  "name": "药物雾化吸入器",
+  "short": "药物雾化吸入器",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408070007/default.png",
+  "desc": "将药液雾化成微小颗粒，通过呼吸吸入的方式进入呼吸道，从而达到治疗目的。",
+  "weight": ""
+ },
+ "408070011": {
+  "name": "消毒水",
+  "short": "消毒水",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408070011/default.png",
+  "desc": "常见的消毒水。",
+  "weight": ""
+ },
+ "408070015": {
+  "name": "医用棉球",
+  "short": "医用棉球",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408070015/default.png",
+  "desc": "一包医用棉球，在游荡者群体间是极为紧俏的生存物资。",
   "weight": ""
  },
  "408080002": {
@@ -183,6 +1407,54 @@
   "desc": "有价值的纪念硬币，可能是赝品。",
   "weight": ""
  },
+ "408080004": {
+  "name": "金手表",
+  "short": "金手表",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408080004/default.png",
+  "desc": "价值昂贵的金手表，但时针貌似有些问题。",
+  "weight": ""
+ },
+ "408080009": {
+  "name": "座钟",
+  "short": "座钟",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408080009/default.png",
+  "desc": "工艺极其精巧的座钟。",
+  "weight": ""
+ },
+ "408080011": {
+  "name": "银徽章",
+  "short": "银徽章",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408080011/default.png",
+  "desc": "有特殊寓意的银色徽章。",
+  "weight": ""
+ },
+ "408080012": {
+  "name": "银片手链",
+  "short": "银片手链",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408080012/default.png",
+  "desc": "做工粗糙的银质手链。",
+  "weight": ""
+ },
+ "408080013": {
+  "name": "金手镯",
+  "short": "金手镯",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408080013/default.png",
+  "desc": "做工粗糙的金手镯。",
+  "weight": ""
+ },
+ "408080019": {
+  "name": "唱片机",
+  "short": "唱片机",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408080019/default.png",
+  "desc": "用于播放唱片的电动设备。",
+  "weight": ""
+ },
  "408080020": {
   "name": "怀表",
   "short": "怀表",
@@ -191,12 +1463,100 @@
   "desc": "工艺复杂的链式怀表，后盖纹饰精美。",
   "weight": ""
  },
+ "408080021": {
+  "name": "邮票",
+  "short": "邮票",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408080021/default.png",
+  "desc": "寄送邮件的凭证，也能作为收藏品。",
+  "weight": ""
+ },
+ "408080022": {
+  "name": "马刺",
+  "short": "马刺",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408080022/default.png",
+  "desc": "马斯顿的儿子从小就想成为一名牛仔，于是马斯顿拜托邻镇铁匠打造了一对马刺，想在孩子12岁生日当天，给他一个惊喜。孩子生日那天，他早早去邻镇铁匠那里取了马刺。当他快回到农场的时候，突然听到了枪炮声。",
+  "weight": ""
+ },
+ "408080030": {
+  "name": "金杯",
+  "short": "金杯",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408080030/default.png",
+  "desc": "经由工匠大家亲手打造的金杯，在一场拍卖会上被卖出了惊人的价格，让人们开始意识到卡莫纳金器的收藏价值。",
+  "weight": ""
+ },
+ "408080038": {
+  "name": "仿制石膏雕塑",
+  "short": "仿制石膏雕塑",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408080038/default.png",
+  "desc": "不知名的练习作品，虽整体风格差强人意，但能看出这位学徒的心意。",
+  "weight": ""
+ },
+ "408080042": {
+  "name": "工艺品猎刀",
+  "short": "工艺品猎刀",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408080042/default.png",
+  "desc": "一把精美的工艺品猎刀，在战前常被携带用以彰显勇武与财富。但现在流落到此处的刀也许已证明，个人华贵的武器在群体的危机面前毫无作用。",
+  "weight": ""
+ },
  "408090001": {
   "name": "文件",
   "short": "文件",
   "kind": "dick_sundries",
   "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408090001/default.png",
   "desc": "看上去像是已经废弃了的文件。",
+  "weight": ""
+ },
+ "408090003": {
+  "name": "笔记本",
+  "short": "笔记本",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408090003/default.png",
+  "desc": "一本笔记，里面的字迹很难辨认。",
+  "weight": ""
+ },
+ "408090016": {
+  "name": "破旧书籍",
+  "short": "破旧书籍",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408090016/default.png",
+  "desc": "一本破旧的书籍，随时间流逝而污损的封面上，标题仍依稀可辨，内里密密麻麻的注解与折页也许不会再有重见天日的那一天。",
+  "weight": ""
+ },
+ "408100002": {
+  "name": "气密性检测仪",
+  "short": "气密性检测仪",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408100002/default.png",
+  "desc": "本地生产的气密性检测仪，因价格便宜、设备简单，深受工程师的喜爱。",
+  "weight": ""
+ },
+ "408100003": {
+  "name": "压力表",
+  "short": "压力表",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408100003/default.png",
+  "desc": "测量压力的装置，但无法测量人的精神压力。",
+  "weight": ""
+ },
+ "408100012": {
+  "name": "平衡仪",
+  "short": "平衡仪",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408100012/default.png",
+  "desc": "摄相机用平衡仪，用于照相、摄影时以稳定镜头。",
+  "weight": ""
+ },
+ "408120002": {
+  "name": "炮弹",
+  "short": "炮弹",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408120002/default.png",
+  "desc": "高爆破片炮弹弹壳。",
   "weight": ""
  },
  "408120003": {
@@ -215,6 +1575,102 @@
   "desc": "铝材质的军用水壶，便于携带干净用水。",
   "weight": ""
  },
+ "408120006": {
+  "name": "过滤罐",
+  "short": "过滤罐",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408120006/default.png",
+  "desc": "防毒面具的过滤装置，尚在使用期内。",
+  "weight": ""
+ },
+ "408120012": {
+  "name": "信号干扰器",
+  "short": "信号干扰器",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408120012/default.png",
+  "desc": "组装好的信号干扰装置。",
+  "weight": ""
+ },
+ "408120018": {
+  "name": "水手哨",
+  "short": "水手哨",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408120018/default.png",
+  "desc": "一种海军使用的哨子，由水手长吹响，通过吹出不同的音调在军舰上传达不同的命令。如今被海军巡逻队队长使用，用来呼唤巡逻队迅速到达战场。",
+  "weight": ""
+ },
+ "408140009": {
+  "name": "刷卡器",
+  "short": "刷卡器",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408140009/default.png",
+  "desc": "用来识别门禁卡的仪器，十分稀有。",
+  "weight": ""
+ },
+ "408140011": {
+  "name": "BP机",
+  "short": "BP机",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408140011/default.png",
+  "desc": "蓝色的寻呼机，无线寻呼系统中的被叫用户接收机。",
+  "weight": ""
+ },
+ "408140014": {
+  "name": "老式收音机",
+  "short": "老式收音机",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408140014/default.png",
+  "desc": "音质不佳的收音机。",
+  "weight": ""
+ },
+ "408140017": {
+  "name": "磁带随身听",
+  "short": "磁带随身听",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408140017/default.png",
+  "desc": "可放置磁带的便携播音设备。",
+  "weight": ""
+ },
+ "408140018": {
+  "name": "损毁的手机",
+  "short": "损毁的手机",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408140018/default.png",
+  "desc": "残破的手机，粉碎得无法修复。",
+  "weight": ""
+ },
+ "408140019": {
+  "name": "金色手机",
+  "short": "金色手机",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408140019/default.png",
+  "desc": "看起来很昂贵的金色手机。",
+  "weight": ""
+ },
+ "408140020": {
+  "name": "手机",
+  "short": "手机",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408140020/default.png",
+  "desc": "看起来很便宜的手机。",
+  "weight": ""
+ },
+ "408140021": {
+  "name": "数据链接线",
+  "short": "数据链接线",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408140021/default.png",
+  "desc": "一根普通的数据连接线，用于电脑资料的传输与转移。",
+  "weight": ""
+ },
+ "408140023": {
+  "name": "快门线",
+  "short": "快门线",
+  "kind": "dick_sundries",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408140023/default.png",
+  "desc": "普通的相机快门线，远距离控制快门的遥控线。",
+  "weight": ""
+ },
  "498070001": {
   "name": "手持式分析仪",
   "short": "手持式分析仪",
@@ -230,5 +1686,29 @@
   "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/801030601/default.png",
   "desc": "T88射手步枪采用无托结构，因此缩短了全枪长度，改善了机动性，同时直枪托也有利于提高射击精度，使用5.8x42毫米子弹。",
   "weight": "3.86"
+ },
+ "801050101": {
+  "name": "RPK16",
+  "short": "RPK16",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/801050101/default.png",
+  "desc": "格勒工业设计制造的现代化轻机枪，具有火力强、精度高、后坐低等特点，使用5.45×39毫米口径子弹，其威力不容小觑。",
+  "weight": "4"
+ },
+ "891019801": {
+  "name": "AMB17",
+  "short": "AMB17",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/891019801/default.png",
+  "desc": "AMB-17是格勒生产的最新式突击步枪AM-17的消声改进型号，使用9×39毫米子弹口径，常见配给于特维拉特种作战部队。\n",
+  "weight": "3.1"
+ },
+ "891039101": {
+  "name": "ML杠杆步枪",
+  "short": "ML",
+  "kind": "dick_prop",
+  "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_prop/891039101/default.png",
+  "desc": ".44口径的经典牛仔武器，源自十九世纪的结构虽已过时，但丰富的现代化改件与特别的上膛方式，让它直到今天都有着属于自己的拥趸。",
+  "weight": "3.1"
  }
 }

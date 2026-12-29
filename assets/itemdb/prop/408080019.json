@@ -1,0 +1,10 @@
+{
+ "id": "408080019",
+ "name": "唱片机",
+ "short": "唱片机",
+ "desc": "用于播放唱片的电动设备。",
+ "weight": "",
+ "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408080019/default.png",
+ "kind": "dick_sundries",
+ "iId": "177"
+}

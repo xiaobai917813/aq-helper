@@ -1,0 +1,10 @@
+{
+ "id": "408120008",
+ "name": "测距望远镜",
+ "short": "测距望远镜",
+ "desc": "该望远镜具有激光测距功能。",
+ "weight": "",
+ "icon": "https://game.gtimg.cn/images/aqwx/a20250116station_img/dick_sundries/408120008/default.png",
+ "kind": "dick_sundries",
+ "iId": "243"
+}

@@ -22,7 +22,10 @@ import sys
 import time
 import urllib.request
 
-BASE = r"E:\deepseek6"
+_HERE = os.path.dirname(os.path.abspath(__file__))
+BASE = os.path.dirname(_HERE)
+if not os.path.isdir(os.path.join(BASE, "assets")) and os.path.isdir(os.path.join(BASE, "..", "assets")):
+    BASE = os.path.abspath(os.path.join(BASE, ".."))
 CACHE = os.path.join(BASE, "assets", "itemdb", "prop")
 IDMAP = os.path.join(BASE, "assets", "itemdb", "id_name_map.json")
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -96,12 +99,49 @@ def fetch(iid, retries=1):
     return None
 
 
+_ALIASES = None
+
+
+def name_aliases():
+    """名称修正表：{ID 或 原名: 正确名字}。内置缺省 + assets 表 + config 用户表（后者优先）。"""
+    global _ALIASES
+    if _ALIASES is not None:
+        return _ALIASES
+    m = {"891019801": "AMB-17突击步枪", "801050101": "RPK16轻机枪",
+         "AMB17": "AMB-17突击步枪", "RPK16": "RPK16轻机枪"}
+    for p in (os.path.join(BASE, "assets", "itemdb", "name_aliases.json"),
+              os.path.join(BASE, "config", "item_name_aliases.json")):
+        try:
+            if os.path.exists(p):
+                d = json.load(open(p, encoding="utf-8"))
+                if isinstance(d, dict):
+                    for k, v in d.items():
+                        if str(k).strip() and isinstance(v, str) and v.strip():
+                            m[str(k).strip()] = v.strip()
+        except Exception:
+            pass
+    _ALIASES = m
+    return m
+
+
+def fix_name(name, iid=None):
+    """官方资料里少量物品只有代号（AMB17 / RPK16），在这里换成游戏内全称。"""
+    try:
+        m = name_aliases()
+        v = m.get(str(iid)) if iid is not None else None
+        if not v:
+            v = m.get(str(name or "").strip())
+        return v or name
+    except Exception:
+        return name
+
+
 def name_of(iid):
     """GUI 用：返回 (显示名, 短名, 描述)，查不到给 (None, None, None)"""
     d = fetch(iid)
     if not d:
         return None, None, None
-    return d.get("name"), d.get("short"), d.get("desc")
+    return fix_name(d.get("name"), iid), d.get("short"), d.get("desc")
 
 
 def icon_url(iid, kind_hint=None):

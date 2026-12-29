@@ -129,8 +129,9 @@ print("[2] 自定义颜色")
 app.show_theme_center()
 root.update()
 cards = len(app._theme_body.winfo_children())
-check("主题中心 = 7 内置 + 1 自定义", cards == len(aq_theme.THEMES),
-      "%d 张（含 custom=%s）" % (cards, aq_theme.CUSTOM_ID in aq_theme.ids()))
+check("主题中心卡片数 = 主题总数（%d 张，含自定义）" % len(aq_theme.THEMES),
+      cards == len(aq_theme.THEMES),
+      "实得 %d 张（含 custom=%s）" % (cards, aq_theme.CUSTOM_ID in aq_theme.ids()))
 
 app.show_custom_theme()
 root.update()

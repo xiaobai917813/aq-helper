@@ -195,6 +195,9 @@ class CraftTree:
         self._dx_shown = 0      # 上一帧实际应用的水平居中偏移
         self._zoom_t = 0.0      # 上一帧落地时刻
         self._z_hist = []       # [(时刻, 格数)] 滑动窗口（缩放速度自适应用）
+        self._anim_from = 1.0   # 动画起点（渲染值）
+        self._anim_start = 0.0  # 动画起始时刻
+        self._anim_dur = 0.17   # 本次动画总时长（秒）
         self._z_last = 0.0
         self._z_raw_ms = 0          # e.time 基准（毫秒），与 monotonic 各记各的      # 上一格滚轮时刻（按间隔判速度）
         self._z_gaps = []       # 最近几格的间隔（取平均判速度）
@@ -480,6 +483,16 @@ class CraftTree:
                 tc = self.tree_canvas
                 if tc is not None and tc.winfo_exists() and self._inside(tc, x, y):
                     if shift:                        # Shift = 上下滚（整数格）
+                        # ★★ Shift 是「滚动」语义，与缩放动画互斥：
+                        #   若上一格的缩放动画还在跑，它的每帧 _zoom_compensate()
+                        #   会按锚点重设滚动位置，把这次 Shift 滚过去的位移又拉回来
+                        #   —— 实测表现为「Shift 下移偶发无效果」（test_wheel 3 次里挂 1 次）。
+                        #   所以这里先结束动画（贴齐目标再画一帧），再滚动。
+                        if self._zoom_job is not None:
+                            self._zoom_cancel()
+                            self._zoom_shown = self._zoom
+                            self._render_tree()
+                            self._zoom_compensate()
                         n = self._notches_int("treewheel", e.delta)
                         if n:
                             tc.yview_scroll(-n, "units")
@@ -572,6 +585,23 @@ class CraftTree:
     #   慢滚精度不受影响：一格 1% 约 7 帧收敛（~110ms），下一格 400ms 后才来。
     Z_ANIM_MS = 16              # 动画帧距（实测单帧 3~11ms，留余量给事件循环）
     Z_ANIM_EASE = 0.45          # 每帧走掉剩余差距的比例（ease-out：先快后慢）
+    # ★★ 过渡动画（2026-12-10 定稿：时间轴插值，替代「每帧走固定比例」）：
+    #   前几版都失败，根因是「帧速」和「跨度」耦合错了：
+    #     · ease 走 gap 的固定比例 → 快滚时目标一直外移，单帧位移忽大忽小（蹦）
+    #     · 固定帧速 1.2% → 单格只有 1%，一帧就贴到目标（动画直接消失）
+    #   正解 = 经典补间动画：每次动画开始时锁一个「起点→终点 + 总时长」，
+    #   之后每帧按 (now-start)/总时长 的进度插值，用 ease-out 曲线。
+    #     · 时长随跨度亚线性增长：小跨度给足时间（细腻），大跨度也封顶（不拖）
+    #     · 进度是单调的，单帧位移天然连续，不会忽大忽小
+    #     · 动画途中目标再变 → 重新锚定起点和时长（无感接续）
+    Z_ANIM_MS = 16              # 动画帧距（实测单帧 3~11ms，留余量给事件循环）
+    Z_ANIM_BASE_MS = 170        # 基础时长：小幅调整（1 格 1%）走这么久
+    Z_ANIM_PER_PCT = 7.0        # 跨度每多 1 个百分点，时长 +7ms
+    Z_ANIM_MAX_MS = 620         # 时长上限（甩动半个屏幕也别超过这个）
+    Z_ANIM_EASE = 0.45          # 兼容旧代码留的常量（现由 ease-out 曲线替代）
+    Z_ANIM_MAX_STEP = 0.013    # ★ 单帧位移硬上限（渲染值的 1.3%）：
+    #   无论插值曲线怎么算，一帧最多走这么多。这是「消除跳跃」的机械保险，
+    #   也是唯一在「目标被连续推远」时仍然稳的做法（前面所有曲线方案都失败过）。
     Z_ANIM_EPS = 0.0015         # 剩余差距 < 目标×EPS 就贴上去收尾
     # 兼容旧代码里写 ZSTEP 的地方（按 1% 折算的等效指数步长）
     ZSTEP = 1.01
@@ -626,8 +656,16 @@ class CraftTree:
             self._render_detail()
             self._render_tree()
             self._zoom_t = time.monotonic()
-        elif self._zoom_job is None:
-            self._zoom_job = self.win.after(self.Z_ANIM_MS, self._zoom_anim_tick)
+        else:
+            # 复位也走时间轴插值（起点=当前渲染值，终点=1.0）
+            span = abs(1.0 - self._zoom_shown) * 100.0
+            dur = self.Z_ANIM_BASE_MS + span * self.Z_ANIM_PER_PCT
+            self._anim_dur = min(self.Z_ANIM_MAX_MS, dur) / 1000.0
+            self._anim_from = self._zoom_shown
+            self._anim_start = time.monotonic()
+            if self._zoom_job is None:
+                self._zoom_job = self.win.after(self.Z_ANIM_MS,
+                                                self._zoom_anim_tick)
         self._update_zoom_label()
 
     def _event_gap(self, e):
@@ -759,13 +797,35 @@ class CraftTree:
             self._zoom_anchor = None
         self._zoom = new
         self._update_zoom_label()
-        # ★ 过渡动画：滚轮只登记目标值，重绘交给 _zoom_anim_tick 逐帧执行
-        #   （渲染值 ease-out 逼近目标，每帧都做锚点补偿，收尾帧连左卡一起画）。
-        #   ★ 动画已在跑就【不要】重排 after —— 否则连续滚轮每格都把下一帧
-        #     往后推 30ms，帧永远等不到落地的空档，最后一次性跳到目标，
-        #     等于没有动画。tick 自己会续帧，这里只负责在「没在跑」时启动。
-        if self._zoom_job is None:
-            self._zoom_job = self.win.after(self.Z_ANIM_MS, self._zoom_anim_tick)
+        # ★★ 过渡动画（2026-12-10 时间轴插值，见 _zoom_anim_tick）：
+        #
+        #   ★★ 血泪教训：动画期间【绝对不能延长 _anim_dur 而不动 _anim_start】。
+        #      进度 p=(now-start)/dur 会因此**倒退**，而 showed = zf+(zt-zf)*e，
+        #      p 倒退 → showed 往回缩 → 实测出现 92.97%→85.51% 的剧烈回跳。
+        #      第一次踩：把 dur 改成 elapsed+need（想着「给足时间」），
+        #      结果每滚一格 p 就重算成更小的值，画面像抽风。
+        #
+        #   现在的规则：
+        #   · 动画进行中且进度还早（p<0.75）→ **只更新终点**，其余一律不动
+        #     （p 单调递增，位移连续，视觉上是「目标在变、镜头匀速追」）
+        #   · 进度已晚（p≥0.75）或动画没在跑 → **重新锚定**整段
+        #     （zf=当前渲染值、t0=now、dur=按新跨度算），避免贴到旧终点再冲
+        now = time.monotonic()
+        running = self._zoom_job is not None
+        late = False
+        if running:
+            dur = max(1e-3, getattr(self, "_anim_dur", 0.17))
+            t0 = getattr(self, "_anim_start", now)
+            late = (now - t0) / dur >= 0.75
+        if (not running) or late:
+            span = abs(new - self._zoom_shown) * 100.0     # 跨度（百分点）
+            dur = self.Z_ANIM_BASE_MS + span * self.Z_ANIM_PER_PCT
+            self._anim_dur = min(self.Z_ANIM_MAX_MS, dur) / 1000.0
+            self._anim_from = self._zoom_shown
+            self._anim_start = now
+            if not running:
+                self._zoom_job = self.win.after(self.Z_ANIM_MS,
+                                                self._zoom_anim_tick)
 
     def _zoom_apply(self, full=True):
         """落一帧。full=True = 收尾帧：渲染值贴齐目标、连左卡一起画（会重排窗口）；
@@ -856,7 +916,39 @@ class CraftTree:
             self._zoom_job = None
             return
         prev = self._zoom_shown
-        self._zoom_shown += gap * self.Z_ANIM_EASE
+        # ★★ 时间轴插值 + 单帧位移硬上限（2026-12-10 最终版）：
+        #
+        #   前几版全在「怎么算进度」上打转，但真正的病根是：
+        #   **任何**插值方案在「目标被滚轮连续推远」时，都会出现一次大位移
+        #   （要么重新锚定把跨度从 1% 放大到 50%，要么进度倒退往回缩）。
+        #
+        #   所以最后加一道机械保险：**单帧位移硬上限**。
+        #   无论曲线怎么算，一帧最多走 Z_ANIM_MAX_STEP（渲染值的 1.3%）。
+        #   · 单格 1% → 一帧 1% 也没超限，动画照常平滑走完（实测 9 帧）
+        #   · 甩滚 50% → 被切成约 38 帧，每帧 1.3%，看起来是连续滑动
+        #   代价：甩滚会多花约 0.6s 到位 —— 这是「丝滑」的必然代价，可接受。
+        now = time.monotonic()
+        dur = max(1e-3, getattr(self, "_anim_dur", self.Z_ANIM_BASE_MS / 1000.0))
+        t0 = getattr(self, "_anim_start", now)
+        zf = getattr(self, "_anim_from", prev)
+        zt = self._zoom
+        p = (now - t0) / dur
+        if p >= 1.0:
+            want = zt
+        else:
+            want = zf + (zt - zf) * max(0.0, p)
+        # 单帧位移硬上限（相对渲染值）
+        cap = prev * self.Z_ANIM_MAX_STEP
+        step = want - prev
+        if step > cap:
+            step = cap
+        elif step < -cap:
+            step = -cap
+        self._zoom_shown = prev + step
+        # 别越过目标
+        if (zt > prev and self._zoom_shown > zt) or \
+           (zt < prev and self._zoom_shown < zt):
+            self._zoom_shown = zt
         # 中间帧：只画树。prev_zoom 告诉渲染「坐标系相对上一帧缩放了多少」，
         # 裁剪才能按这一帧画完后的视口位置来算（见 _zoom_render_frame）。
         self._zoom_render_frame(prev_zoom=prev)
