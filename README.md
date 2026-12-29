@@ -33,10 +33,11 @@
 
 **1. 下载安装**
 
-> 🔴 **下过 v1.1.0 的请重新下 v1.1.1。** v1.1.0 有四个问题：版本号显示成 1.2.0、
+> 🔴 **下过 v1.1.0 / v1.1.1 的请重新下 v1.1.2。** v1.1.0 有四个问题：版本号显示成 1.2.0、
 > 更新地址是空的导致永不检查更新、配置和 Cookie 写进临时目录一关就丢、
 > 没带解释器导致没装 Python 的电脑跑不了任务。v1.1.1 全部修好了。
-> v1.1.0 不会自己提示升级（就是因为更新地址为空），得手动重新下一次。
+> v1.1.2 再把任务栏／Alt+Tab 里被截断的英文短名改成「AQ Helper · 暗区突围无限小助手」。
+> v1.1.0 不会自己提示升级（就是因为更新地址为空），得手动重新下一次；v1.1.1 会自己提示。
 
 推荐用安装包（自带 Python 运行时，装完双击桌面快捷方式就能用）：
 
@@ -53,10 +54,10 @@
 >
 > ```
 > 绿色版：
-> https://gh-proxy.com/https://github.com/xiaobai917813/aq-helper/releases/download/v1.1.1/aq-helper.exe
+> https://gh-proxy.com/https://github.com/xiaobai917813/aq-helper/releases/download/v1.1.2/aq-helper.exe
 >
 > 安装包：
-> https://gh-proxy.com/https://github.com/xiaobai917813/aq-helper/releases/download/v1.1.1/aq-helper-setup-qt.exe
+> https://gh-proxy.com/https://github.com/xiaobai917813/aq-helper/releases/download/v1.1.2/aq-helper-setup-qt.exe
 > ```
 
 **2. 抓一次 Cookie**

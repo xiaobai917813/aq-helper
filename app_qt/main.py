@@ -1173,10 +1173,11 @@ class MainWindow(QWidget):
         self.preview = preview
         self.setWindowFlags(Qt.Window | Qt.FramelessWindowHint | Qt.WindowMinMaxButtonsHint)
         self.setAttribute(Qt.WA_TranslucentBackground, True)
-        # ★ 系统窗口标题故意不带「暗区突围无限」：那是真实游戏名，游戏加加会按标题
-        #   关键词把本程序当成《暗区突围：无限》并尝试挂游戏内监控/统计。自绘标题栏
-        #   上仍显示完整中文名，用户观感不变。
-        self.setWindowTitle("AQ Helper · 自动签到")
+        # ★ 系统窗口标题（任务栏 / Alt+Tab 显示的就是它）：英文标识 + 完整中文名。
+        #   曾经只写英文 "AQ Helper · 自动签到" 来躲游戏加加的标题关键词匹配，
+        #   但任务栏按钮一窄就被截成 "AQ Hel…"，用户根本认不出这是什么程序。
+        #   若游戏加加又按中文名把它当游戏，在游戏加加里加白名单即可。
+        self.setWindowTitle("AQ Helper · 暗区突围无限小助手")
         self.setMinimumSize(940, 660)
         self.resize(1080, 800)
         ico = core.resource_path("app.ico")
@@ -5522,6 +5523,7 @@ def _make_splash():
         p.drawText(QRectF(110, 76, 290, 26), int(Qt.AlignVCenter | Qt.AlignLeft), "Liquid Glass · 正在加载…")
         p.end()
         sp = QSplashScreen(pm)
+        sp.setWindowTitle("AQ Helper · 暗区突围无限小助手")
         sp.setWindowFlag(Qt.WindowStaysOnTopHint, True)
         return sp
     except Exception:
