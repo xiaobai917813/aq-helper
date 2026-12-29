@@ -1485,7 +1485,7 @@ class MainWindow(QWidget):
         self.aux_btns = []
         for txt, cb in (("🛒 商店商品", self.open_shop), ("🏆 签到奖励", self.open_rewards),
                         ("📖 绑定教程", self.open_tutorial), ("🔑 登录账号", self.on_login_clicked),
-                        ("📋 粘贴 Cookie", self.open_paste_cookie), ("🛠 制造台", self.open_craft),
+                        ("📋 粘贴 Cookie", self.open_paste_cookie),
                         ("❤ 赞助", self.open_sponsor)):
             b = _btn(txt, "softBtn")
             b.setMinimumHeight(38)
@@ -1664,9 +1664,6 @@ class MainWindow(QWidget):
 
     def open_rewards(self):
         self._exec_dialog(RewardsDialog(self))
-
-    def open_craft(self):
-        self._exec_dialog(CraftDialog(self))
 
     def open_sponsor(self):
         self._exec_dialog(SponsorDialog(self))
@@ -4438,9 +4435,11 @@ class RewardsDialog(GlassDialog):
         self.vbox.addWidget(wrap)
 
 
-# ---------------------------------------------------------------------- 制造台（只读查看器）
+# ---------------------------------------------------------------------- 制造台（只读查看器 · 封存未公布）
+# ★ 用户要求：制造台不公布（没说不公布就不公布）；旧版 Tk 科技树与本 Qt 查看器「两种都保留」。
+#   因此本类仅保留代码、不在主界面/设置放公开入口；待 UI 美化并经用户同意后再放出。
 class CraftDialog(GlassDialog):
-    """制造台配方 / 研究成果查看器（只读）。数据用 assets/craft/recipes.json（随新赛季更新）。"""
+    """制造台配方 / 研究成果查看器（只读，封存）。数据用 assets/craft/recipes.json（随新赛季更新）。"""
     TYPES = ["弹药", "装备", "药品", "战术道具"]
 
     def __init__(self, parent):
@@ -4486,7 +4485,6 @@ class CraftDialog(GlassDialog):
         return QIcon(p) if os.path.exists(p) else QIcon()
 
     def _fill(self):
-        seen = set()
         for t in self.TYPES + sorted({r.get("type") for r in self._recipes} - set(self.TYPES)):
             grp = [r for r in self._recipes if r.get("type") == t]
             if not grp:
@@ -4495,7 +4493,6 @@ class CraftDialog(GlassDialog):
             head.setFlags(Qt.NoItemFlags)
             self.list.addItem(head)
             for r in grp:
-                seen.add(id(r))
                 lv = r.get("level")
                 txt = "%s%s" % (r.get("Name") or "?", ("  Lv%s" % lv) if lv else "")
                 it = QListWidgetItem(self._icon(r), txt)
