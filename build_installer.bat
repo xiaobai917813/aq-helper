@@ -15,7 +15,14 @@ if errorlevel 1 (
   ".venv_qt\Scripts\python.exe" -m pip install pyinstaller -i https://pypi.tuna.tsinghua.edu.cn/simple
 )
 
-echo [1/2] PyInstaller build ...
+echo [1/3] Python runtime for tools ...
+".venv_qt\Scripts\python.exe" app_qt\make_dist_runtime.py
+if errorlevel 1 (
+  echo [ERR] make_dist_runtime failed.
+  exit /b 1
+)
+
+echo [2/3] PyInstaller build ...
 ".venv_qt\Scripts\python.exe" -m PyInstaller app_qt\aq-helper.spec --noconfirm --distpath dist --workpath build
 if errorlevel 1 (
   echo [ERR] PyInstaller failed.
@@ -33,7 +40,7 @@ if errorlevel 1 (
   )
 )
 
-echo [2/2] NSIS installer ...
+echo [3/3] NSIS installer ...
 if not exist "dist_installer" mkdir "dist_installer"
 "%MAKENSIS%" installer\aq-helper.nsi
 if errorlevel 1 (

@@ -43,6 +43,6 @@
   "schedule_start": "08:00",
   "schedule_end": "23:00",
   "schedule_popup": false,
-  "update_url": "",
+  "update_url": "https://raw.githubusercontent.com/xiaobai917813/aq-helper/main/version.json",
   "update_auto_check": true
 }

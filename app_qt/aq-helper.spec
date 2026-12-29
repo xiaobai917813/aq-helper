@@ -28,6 +28,16 @@ datas = [
 ]
 for _py in sorted(glob.glob(os.path.join(ROOT, "tools", "*.py"))):
     datas.append((_py, "tools"))
+
+# 随包精简 Python 运行时：tools/*.py 是子进程跑的，需要独立解释器。
+# 由 app_qt\make_dist_runtime.py 生成；首次运行时释放到 exe 目录的 runtime\。
+_rt = os.path.join(ROOT, "dist_runtime", "runtime")
+if os.path.isdir(_rt):
+    datas.append((_rt, "runtime"))
+else:
+    print("[WARN] 未找到 dist_runtime/runtime，打出来的包在没装 Python 的电脑上跑不了业务脚本。"
+          "先跑：.venv_qt\\Scripts\\python.exe app_qt\\make_dist_runtime.py")
+
 binaries = []
 for src, dst in collect_dynamic_libs("liquidglass"):
     binaries.append((src, dst or "liquidglass"))

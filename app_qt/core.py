@@ -14,10 +14,13 @@ from app_qt import theme
 
 
 def _find_base_dir():
+    # ★ frozen 时必须用 exe 自己的目录：可写、进程退出不会被删。
+    #   旧实现从 exe 目录往上找带 tools 的目录，安装目录没有 tools 就回落到
+    #   _MEIPASS（PyInstaller 解包临时目录），Cookie / 设置 / 日志全写进临时目录，
+    #   程序一关就被系统清掉 —— 表现为「每次打开都要重新绑定」。
     if getattr(sys, "frozen", False):
-        d = os.path.dirname(os.path.abspath(sys.executable))
-    else:
-        d = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        return os.path.dirname(os.path.abspath(sys.executable))
+    d = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     for _ in range(5):
         if os.path.isdir(os.path.join(d, "tools")):
             return d
@@ -29,16 +32,54 @@ def _find_base_dir():
 
 
 BASE_DIR = _find_base_dir()
+# 随包只读资源所在处：onefile 是 _MEIPASS 解包目录，源码运行时就是仓库根。
+BUNDLE_DIR = (getattr(sys, "_MEIPASS", BASE_DIR)
+              if getattr(sys, "frozen", False) else BASE_DIR)
 TOOLS = os.path.join(BASE_DIR, "tools")
 CONFIG_DIR = os.path.join(BASE_DIR, "config")
 LOG_DIR = os.path.join(BASE_DIR, "logs")
 ASSETS = os.path.join(BASE_DIR, "assets")
 UPDATE_DIR = os.path.join(BASE_DIR, "updates")
 
+
+def _seed_from_bundle():
+    """首次运行把随包的只读数据释放到 exe 目录，让绿色版/安装版自带脚本与物品库。
+
+    只补缺失的，不覆盖用户已有文件（物品库可能已被 CDN 缓存更新过）。
+    目录不可写时静默跳过，不让界面起不来。
+    """
+    if not getattr(sys, "frozen", False) or BUNDLE_DIR == BASE_DIR:
+        return
+    jobs = [("tools", None),
+            ("runtime", None),
+            ("assets/itemdb", None),
+            ("assets/craft", None),
+            ("assets/item_names.json", None),
+            ("config/settings.example.json", None)]
+    for rel, _ in jobs:
+        src = os.path.join(BUNDLE_DIR, rel.replace("/", os.sep))
+        dst = os.path.join(BASE_DIR, rel.replace("/", os.sep))
+        try:
+            if not os.path.exists(src) or os.path.exists(dst):
+                continue
+            os.makedirs(os.path.dirname(dst) or BASE_DIR, exist_ok=True)
+            if os.path.isdir(src):
+                shutil.copytree(src, dst)
+            else:
+                shutil.copy2(src, dst)
+        except Exception:
+            pass
+
+
+_seed_from_bundle()
+
 if getattr(sys, "frozen", False):
-    _bundled_py = os.path.join(BASE_DIR, "runtime", "python", "python.exe")
-    PY = (_bundled_py if os.path.isfile(_bundled_py)
-          else (shutil.which("python") or shutil.which("py") or "python"))
+    # 随包运行时优先：没装 Python 的电脑也能跑 tools 里的业务脚本。
+    _py_cands = [os.path.join(BASE_DIR, "runtime", "aq-helper.exe"),
+                 os.path.join(BASE_DIR, "runtime", "python", "python.exe"),
+                 os.path.join(BASE_DIR, "runtime", "python.exe")]
+    PY = (next((p for p in _py_cands if os.path.isfile(p)), None)
+          or shutil.which("python") or shutil.which("py") or "python")
 else:
     PY = sys.executable
 NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
@@ -52,11 +93,16 @@ TASKS = [
 
 
 def _read_version():
-    try:
-        with open(os.path.join(BASE_DIR, "version.json"), encoding="utf-8") as f:
-            return str(json.load(f).get("version") or "1.2.0")
-    except Exception:
-        return "1.2.0"
+    # 先读随包那份（onefile 在 _MEIPASS），再读 exe 目录可能存在的覆盖版。
+    for base in (BUNDLE_DIR, BASE_DIR):
+        try:
+            with open(os.path.join(base, "version.json"), encoding="utf-8") as f:
+                v = str(json.load(f).get("version") or "").strip()
+            if v:
+                return v
+        except Exception:
+            continue
+    return "0.0.0"
 
 
 APP_VERSION = _read_version()
@@ -909,8 +955,15 @@ def ver_tuple(s):
     return t
 
 
+# 出厂默认更新地址。★ 不能只靠 settings.json：新装用户没有这个文件，
+# update_url() 返回空串，main.py 的启动检查又是 `and core.update_url()`，
+# 结果自动更新永远不触发（发布版实测 update_url 就是空的）。
+DEFAULT_UPDATE_URL = ("https://raw.githubusercontent.com/"
+                      "xiaobai917813/aq-helper/main/version.json")
+
+
 def update_url():
-    return str(load_settings().get("update_url") or "").strip()
+    return str(load_settings().get("update_url") or DEFAULT_UPDATE_URL).strip()
 
 
 def fetch_update_info(url=None):

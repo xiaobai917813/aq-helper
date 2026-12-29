@@ -33,24 +33,30 @@
 
 **1. 下载安装**
 
+> 🔴 **下过 v1.1.0 的请重新下 v1.1.1。** v1.1.0 有四个问题：版本号显示成 1.2.0、
+> 更新地址是空的导致永不检查更新、配置和 Cookie 写进临时目录一关就丢、
+> 没带解释器导致没装 Python 的电脑跑不了任务。v1.1.1 全部修好了。
+> v1.1.0 不会自己提示升级（就是因为更新地址为空），得手动重新下一次。
+
 推荐用安装包（自带 Python 运行时，装完双击桌面快捷方式就能用）：
 
-1. 到 [Releases](../../releases) 下载 `aq-helper-setup-qt.exe`（约 50 MB）
+1. 到 [Releases](../../releases) 下载 `aq-helper-setup-qt.exe`
 2. 双击下一步到底，默认装到 `%LOCALAPPDATA%\Programs\AqHelperQt`，自动建桌面 + 开始菜单快捷方式
 3. 卸载：开始菜单「卸载 暗区小助手」，或 Windows 设置 → 应用
 
 不想装也可以下绿色版 `aq-helper.exe`，放哪个目录都能双击跑。
 **两个包都自带 Python 运行时，你机器上不用装 Python。**
+首次启动会把运行环境和物品库释放到程序所在目录（约 40 MB），要等几秒，之后就快了。
 
 > ⚠️ **国内直接点 Release 里的下载按钮大概率下不动** —— 卡在 0% 或者爬到几十 KB 就不动了。
 > 用加速链接，是同一个文件：
 >
 > ```
 > 绿色版：
-> https://gh-proxy.com/https://github.com/xiaobai917813/aq-helper/releases/download/v1.1.0/aq-helper.exe
+> https://gh-proxy.com/https://github.com/xiaobai917813/aq-helper/releases/download/v1.1.1/aq-helper.exe
 >
 > 安装包：
-> https://gh-proxy.com/https://github.com/xiaobai917813/aq-helper/releases/download/v1.1.0/aq-helper-setup-qt.exe
+> https://gh-proxy.com/https://github.com/xiaobai917813/aq-helper/releases/download/v1.1.1/aq-helper-setup-qt.exe
 > ```
 
 **2. 抓一次 Cookie**
