@@ -33,17 +33,21 @@
 
 **1. 下载安装**
 
-> 🔴 **下过 v1.1.0 / v1.1.1 的请重新下 v1.1.2。** v1.1.0 有四个问题：版本号显示成 1.2.0、
+> 🔴 **请下最新的 v1.1.3。** v1.1.0 有四个问题：版本号显示成 1.2.0、
 > 更新地址是空的导致永不检查更新、配置和 Cookie 写进临时目录一关就丢、
 > 没带解释器导致没装 Python 的电脑跑不了任务。v1.1.1 全部修好了。
-> v1.1.2 再把任务栏／Alt+Tab 里被截断的英文短名改成「AQ Helper · 暗区突围无限小助手」。
-> v1.1.0 不会自己提示升级（就是因为更新地址为空），得手动重新下一次；v1.1.1 会自己提示。
+> v1.1.2 把任务栏／Alt+Tab 里被截断的英文短名改成「AQ Helper · 暗区突围无限小助手」。
+> v1.1.3 补上桌面卸载按钮，并修通「旧版升新版」：以前替换脚本的等待循环在无控制台
+> 环境下空转，会出现「提示更新成功、重启后版本号没变」，现在真的能换过去了。
+> v1.1.0 不会自己提示升级（就是因为更新地址为空），得手动重新下一次；v1.1.1 起会自己提示。
 
 推荐用安装包（自带 Python 运行时，装完双击桌面快捷方式就能用）：
 
 1. 到 [Releases](../../releases) 下载 `aq-helper-setup-qt.exe`
 2. 双击下一步到底，默认装到 `%LOCALAPPDATA%\Programs\AqHelperQt`，自动建桌面 + 开始菜单快捷方式
-3. 卸载：开始菜单「卸载 暗区小助手」，或 Windows 设置 → 应用
+3. 卸载：双击桌面「卸载 暗区突围无限小助手」，或开始菜单同名项，或 Windows 设置 → 应用。
+   卸载只删程序文件，账号绑定 / Cookie / 设置 / 桌面存档都会保留，重装后接着用
+4. 升级：直接下新安装包装到同一目录即可，配置不动；程序也会自己检查更新并提示
 
 不想装也可以下绿色版 `aq-helper.exe`，放哪个目录都能双击跑。
 **两个包都自带 Python 运行时，你机器上不用装 Python。**
@@ -54,10 +58,10 @@
 >
 > ```
 > 绿色版：
-> https://gh-proxy.com/https://github.com/xiaobai917813/aq-helper/releases/download/v1.1.2/aq-helper.exe
+> https://gh-proxy.com/https://github.com/xiaobai917813/aq-helper/releases/download/v1.1.3/aq-helper.exe
 >
 > 安装包：
-> https://gh-proxy.com/https://github.com/xiaobai917813/aq-helper/releases/download/v1.1.2/aq-helper-setup-qt.exe
+> https://gh-proxy.com/https://github.com/xiaobai917813/aq-helper/releases/download/v1.1.3/aq-helper-setup-qt.exe
 > ```
 
 **2. 抓一次 Cookie**

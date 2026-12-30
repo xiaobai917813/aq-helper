@@ -76,7 +76,7 @@ check("制造台封存未公布（主界面无制造台入口）", not any("制�
 check("主界面有开机两开关", hasattr(win, "chk_boot_run") and hasattr(win, "chk_boot_gui") and bool(win.boot_status_label.text()))
 check("主界面有作者介绍", "爱玩游戏的鱼干" in win.bili_label.text() and "3494374512004011" in win.bili_label.text())
 check("流动背景动画在跑", win._anim.isActive())
-check("系统窗口标题不含游戏名（防游戏加加误判）", "暗区突围" not in win.windowTitle(), win.windowTitle())
+check("系统窗口标题为英文标识+完整中文名", win.windowTitle() == "AQ Helper · 暗区突围无限小助手", win.windowTitle())
 _g0 = win._glass
 win.apply_theme("glass_rose", save=False, quiet=True)
 pump(app, 0.2)
@@ -384,8 +384,14 @@ check("core 下载/替换函数存在", hasattr(core, "download_update") and has
       and hasattr(core, "write_apply_bat"))
 _bat = core.write_apply_bat(os.path.join(tempfile.gettempdir(), "new.exe"),
                             os.path.join(tempfile.gettempdir(), "target.exe"), 999999)
-check("替换 bat 含等待/覆盖/重启/自删", all(k in open(_bat, encoding="gbk").read()
-      for k in (":wait", "copy /Y", "start", "del")) )
+_bat_txt = open(_bat, encoding="gbk").read()
+check("替换 bat：暂存→校验→改名→重启→自删", all(k in _bat_txt
+      for k in ("copy /Y", ".newtmp", "SZ_NEW", "SZ_TMP", "move /Y", "start", "del")))
+check("替换 bat 用 ping 延时（无控制台下 timeout 会空转）",
+      "ping -n 2 127.0.0.1" in _bat_txt and "timeout /t" not in _bat_txt)
+check("替换 bat 不直接覆盖目标 exe（防写坏）",
+      'copy /Y "%s" "%s"' % (os.path.join(tempfile.gettempdir(), "new.exe"),
+                            os.path.join(tempfile.gettempdir(), "target.exe")) not in _bat_txt)
 os.remove(_bat)
 _upd.reject(); pump(app, 0.1)
 check("状态着色区分成功/失败", win._status_tone("全自动完成") == "ok" and win._status_tone("部分步骤有异常") == "err")

@@ -42,31 +42,58 @@ ASSETS = os.path.join(BASE_DIR, "assets")
 UPDATE_DIR = os.path.join(BASE_DIR, "updates")
 
 
-def _seed_from_bundle():
-    """首次运行把随包的只读数据释放到 exe 目录，让绿色版/安装版自带脚本与物品库。
+def _bundle_version():
+    try:
+        with open(os.path.join(BUNDLE_DIR, "version.json"), encoding="utf-8") as f:
+            return str(json.load(f).get("version") or "").strip()
+    except Exception:
+        return ""
 
-    只补缺失的，不覆盖用户已有文件（物品库可能已被 CDN 缓存更新过）。
+
+# 跟着程序版本走的东西：升级后必须刷新，否则 exe 是新的、业务脚本还是旧的
+_VERSIONED_SEED = ("tools", "runtime", "assets/itemdb", "assets/craft",
+                   "assets/item_names.json")
+# 只补缺失、永不覆盖：用户自己的设置模板可能改过
+_KEEP_SEED = ("config/settings.example.json",)
+
+
+def _seed_from_bundle():
+    """把随包只读数据释放到 exe 目录，让绿色版/安装版自带脚本与物品库。
+
+    ★ 用 .seed_version 记已释放的版本：版本变了就覆盖刷新 _VERSIONED_SEED，
+      不然「低版本升到高版本」只换了 exe，tools/runtime 还是旧的。
+    用户数据（Cookie / settings.json / 缓存）一概不碰。
     目录不可写时静默跳过，不让界面起不来。
     """
     if not getattr(sys, "frozen", False) or BUNDLE_DIR == BASE_DIR:
         return
-    jobs = [("tools", None),
-            ("runtime", None),
-            ("assets/itemdb", None),
-            ("assets/craft", None),
-            ("assets/item_names.json", None),
-            ("config/settings.example.json", None)]
-    for rel, _ in jobs:
+    ver = _bundle_version()
+    stamp = os.path.join(BASE_DIR, ".seed_version")
+    try:
+        with open(stamp, encoding="utf-8") as f:
+            old = f.read().strip()
+    except Exception:
+        old = ""
+    refresh = bool(ver) and old != ver
+    for rel in _VERSIONED_SEED + _KEEP_SEED:
         src = os.path.join(BUNDLE_DIR, rel.replace("/", os.sep))
         dst = os.path.join(BASE_DIR, rel.replace("/", os.sep))
         try:
-            if not os.path.exists(src) or os.path.exists(dst):
+            if not os.path.exists(src):
+                continue
+            if os.path.exists(dst) and not (refresh and rel in _VERSIONED_SEED):
                 continue
             os.makedirs(os.path.dirname(dst) or BASE_DIR, exist_ok=True)
             if os.path.isdir(src):
-                shutil.copytree(src, dst)
+                shutil.copytree(src, dst, dirs_exist_ok=True)
             else:
                 shutil.copy2(src, dst)
+        except Exception:
+            pass
+    if refresh:
+        try:
+            with open(stamp, "w", encoding="utf-8") as f:
+                f.write(ver)
         except Exception:
             pass
 
@@ -1046,22 +1073,54 @@ def download_update(url, dest, progress=None, timeout=120):
 
 
 def write_apply_bat(new_exe, target_exe, pid, relaunch_args=""):
-    """写一个 _apply_update.bat：等旧进程退出 → 覆盖 exe → 重启 → 自删。返回 bat 路径。"""
+    """写 _apply_update.bat：暂存新包 → 校验 → 改名替换 → 重启 → 自删。
+
+    旧实现三个坑，都会表现成「提示更新成功但版本没变」：
+    1) 只按 PID 等一轮就 copy，不看结果，失败也照样删新包并重启旧版；
+    2) 用 timeout 做重试延时，而本函数以 NO_WINDOW 拉起 cmd（无控制台），
+       timeout 直接报错返回，30 次重试几毫秒跑完，等于没等；
+    3) 直接 copy 覆盖目标，写一半失败会留下损坏的 exe。
+    现在：先 copy 到同目录 .newtmp（无人占用）→ 比字节数 → move 改名替换，
+    被占用时 move 干净失败、原文件完好；延时用 ping（无控制台也能用），
+    最多重试 30 次；只有替换成功才删新包，失败保留新包供手动安装。
+    """
     bat = os.path.join(os.path.dirname(target_exe) or ".", "_apply_update.bat")
-    script = (
+    # 批处理里全是 % 号，不能用 % 格式化（相邻字面量会被合并导致 %~f0 被当占位符）
+    # ★ 绝不直接 copy 覆盖目标：写一半失败会把正在用的 exe 写坏。
+    #   先 copy 到同目录 .newtmp（没人占用）→ 校验字节数 → move 改名替换。
+    #   move 是同卷改名，目标被占用时干净失败，原文件完好。
+    tpl = (
         "@echo off\r\n"
-        "setlocal\r\n"
-        ":wait\r\n"
-        'tasklist /FI "PID eq %d" 2>nul | find "%d" >nul\r\n' % (pid, pid) +
-        "if not errorlevel 1 (\r\n"
-        "  timeout /t 1 /nobreak >nul\r\n"
-        "  goto wait\r\n"
+        "setlocal enabledelayedexpansion\r\n"
+        'copy /Y "@NEW@" "@TMP@" >nul 2>nul\r\n'
+        "if errorlevel 1 goto giveup\r\n"
+        'for %%A in ("@NEW@") do set SZ_NEW=%%~zA\r\n'
+        'for %%A in ("@TMP@") do set SZ_TMP=%%~zA\r\n'
+        'if not "!SZ_NEW!"=="!SZ_TMP!" goto giveup\r\n'
+        "set /a N=0\r\n"
+        ":again\r\n"
+        "set /a N+=1\r\n"
+        'move /Y "@TMP@" "@TARGET@" >nul 2>nul\r\n'
+        "if errorlevel 1 (\r\n"
+        "  if !N! GEQ 30 goto giveup\r\n"
+        "  ping -n 2 127.0.0.1 >nul 2>nul\r\n"
+        "  goto again\r\n"
         ")\r\n"
-        'copy /Y "%s" "%s" >nul\r\n' % (new_exe, target_exe) +
-        'del /F /Q "%s" >nul 2>nul\r\n' % new_exe +
-        'start "" "%s" %s\r\n' % (target_exe, relaunch_args) +
+        'del /F /Q "@NEW@" >nul 2>nul\r\n'
+        'start "" "@TARGET@" @ARGS@\r\n'
         'del /F /Q "%~f0" >nul 2>nul\r\n'
+        "exit /b 0\r\n"
+        ":giveup\r\n"
+        'del /F /Q "@TMP@" >nul 2>nul\r\n'
+        'start "" "@TARGET@" @ARGS@\r\n'
+        'del /F /Q "%~f0" >nul 2>nul\r\n'
+        "exit /b 1\r\n"
     )
+    tmp = target_exe + ".newtmp"
+    script = (tpl.replace("@NEW@", new_exe)
+                 .replace("@TMP@", tmp)
+                 .replace("@TARGET@", target_exe)
+                 .replace("@ARGS@", relaunch_args or ""))
     with open(bat, "w", encoding="gbk", errors="replace") as f:
         f.write(script)
     return bat
