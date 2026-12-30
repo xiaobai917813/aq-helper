@@ -22,7 +22,7 @@ from app_qt import core, theme
 from app_qt.main import (MainWindow, SettingsDialog, RenameDialog, DeleteDialog,
                          GlassMessage, CustomThemeDialog, TutorialDialog, PasteCookieDialog,
                          ShopDialog, RewardsDialog, _ShopCard, ShopDetailDialog,
-                         CraftDialog, SponsorDialog, UpdateDialog,
+                         CraftDialog, SponsorDialog, UpdateDialog, HealthDialog,
                          IosToast, build_qss, GlassButton, WinToast, _apply_topmost, _make_splash,
                          _bootrun_notify_text, _bootrun_notify_source, _bootrun_key_text)
 
@@ -40,6 +40,17 @@ def pump(app, sec=0.35):
     while time.time() - t0 < sec:
         app.processEvents()
         time.sleep(0.02)
+
+
+def wait_until(app, fn, timeout=3.0):
+    """等条件成立而不是死等固定秒数：进场动画结束后才挂玻璃，机器忙时固定等待会误报。"""
+    t0 = time.time()
+    while time.time() - t0 < timeout:
+        if fn():
+            return True
+        app.processEvents()
+        time.sleep(0.02)
+    return bool(fn())
 
 
 app = QApplication(sys.argv)
@@ -103,9 +114,127 @@ pump(app, 0.2)
 print("[3] 对话框构造")
 dlg = SettingsDialog(win)
 dlg.show()
-pump(app, 0.3)
+wait_until(app, lambda: dlg._glass is not None)
 check("设置窗：4 个步骤勾选", len(dlg.step_checks) == 4)
 check("设置窗：玻璃已挂载", dlg._glass is not None)
+check("设置窗有「修复和检查」入口",
+      hasattr(dlg, "btn_health") and hasattr(dlg, "_open_health") and callable(dlg._open_health))
+check("设置窗有「卸载本程序」入口",
+      hasattr(dlg, "btn_uninstall") and callable(dlg._do_uninstall))
+check("源码运行时卸载按钮置灰并说明原因",
+      (not dlg.btn_uninstall.isEnabled()) and "绿色版" in dlg.lab_uninstall_hint.text())
+check("源码模式判为 source", dlg._uninstall_mode() == "source")
+check("源码模式拒绝自删", core.portable_uninstall()[0] is False)
+# 模拟绿色版：frozen 但没有 uninstall.exe。只验判定和文案，绝不真跑自删（BASE_DIR 是仓库）
+_orig_un = core.uninstaller_path
+try:
+    sys.frozen = True
+    core.uninstaller_path = lambda: ""
+    dlg._refresh_uninstall_hint()
+    check("绿色版判为 portable", dlg._uninstall_mode() == "portable")
+    check("绿色版卸载按钮可用且文案说明自删",
+          dlg.btn_uninstall.isEnabled() and "绿色版" in dlg.lab_uninstall_hint.text()
+          and "config" in dlg.lab_uninstall_hint.text())
+    core.uninstaller_path = lambda: r"X:\fake\uninstall.exe"
+    dlg._refresh_uninstall_hint()
+    check("安装版判为 installer", dlg._uninstall_mode() == "installer"
+          and dlg.btn_uninstall.isEnabled())
+finally:
+    core.uninstaller_path = _orig_un
+    if hasattr(sys, "frozen"):
+        del sys.frozen
+    dlg._refresh_uninstall_hint()
+# 自删脚本内容检查（只生成不执行，BASE_DIR 是仓库，跑了就没了）
+_orig_base, orig_exe = core.BASE_DIR, sys.executable
+try:
+    core.BASE_DIR = os.path.join(tempfile.gettempdir(), "aq_fake_green")
+    sys.executable = os.path.join(core.BASE_DIR, "aq-helper.exe")
+    _bat = core.write_self_remove_bat(pid=999999)
+    _txt = open(_bat, encoding="gbk").read()
+    check("自删脚本不碰 config", "config" not in _txt.lower())
+    check("自删脚本收尾是非递归 rmdir（保住 config 目录）",
+          ('rmdir "%s"' % core.BASE_DIR) in _txt and ('rmdir /S /Q "%s"' % core.BASE_DIR) not in _txt)
+    check("自删脚本等不动就强杀 + 删 exe 重试（避免留下删不掉的文件夹）",
+          "taskkill /F /IM" in _txt and ":delexe" in _txt and "GEQ 30" in _txt)
+    os.remove(_bat)
+finally:
+    core.BASE_DIR, sys.executable = _orig_base, orig_exe
+# 安装版卸载脚本：五处系统集成必须都清，否则卸载完开机/定时还会去启动已删掉的 exe
+_nsi = open(os.path.join(ROOT, "installer", "aq-helper.nsi"), encoding="utf-8").read()
+_un = _nsi.split('Section "Uninstall"', 1)[1]
+for _name, _needle in (
+        ("开机跑", '"AQ_DailySign_BootRun"'),
+        ("开机开窗口", '"AQ_DailySign_GUI"'),
+        ("定时后台任务", 'schtasks /delete /tn "AQ_DailySign" /f'),
+        ("通知身份", r"AppUserModelId\AQDailySign.LiquidGlass.Helper"),
+        ("aqhelper 协议", r"Software\Classes\aqhelper")):
+    check("安装版卸载会清掉「%s」" % _name,
+          ("DeleteRegValue" in _un or "DeleteRegKey" in _un or "nsExec" in _un) and _needle in _un)
+check("绿色版自删也清通知身份和协议",
+      "AppUserModelId" in _txt and r"Software\Classes\aqhelper" in _txt)
+# 安装包品牌与默认安装盘
+check("安装包属性页写了作者公司名",
+      'VIAddVersionKey /LANG=2052 "CompanyName" "${APP_AUTHOR}"' in _nsi)
+check("安装包版本号跟 APP_VERSION 走", 'VIProductVersion "${APP_VERSION}.0"' in _nsi)
+check("安装包 exe 用暗区突围无限应用图标",
+      'Icon "E:\\deepseek6\\app\\app.ico"' in _nsi
+      and '!define MUI_ICON "E:\\deepseek6\\app\\app.ico"' in _nsi)
+check("卸载器图标与安装包一致",
+      'UninstallIcon "E:\\deepseek6\\app\\app.ico"' in _nsi
+      and '!define MUI_UNICON "E:\\deepseek6\\app\\app.ico"' in _nsi)
+check("向导品牌条是应用名而不是 NSIS 默认",
+      'BrandingText "${APP_NAME} v${APP_VERSION}"' in _nsi)
+check("向导欢迎页/完成页都写应用名",
+      'MUI_WELCOMEPAGE_TEXT "本向导会把 ${APP_NAME}' in _nsi
+      and 'MUI_FINISHPAGE_TEXT "${APP_NAME} v${APP_VERSION} 已装好' in _nsi)
+check("默认盘优先 D", 'StrCpy $INSTDIR "D:\\AqHelperQt"' in _nsi)
+check("没别的盘时回落 C", 'StrCpy $INSTDIR "C:\\AqHelperQt"' in _nsi)
+check("选盘只认固定硬盘", "GetDriveType" in _nsi and "${If} $2 != 3" in _nsi)
+check("选盘跳过空间不足的分区", '${DriveSpace} "$0:\\" "/D=F /S=G" $3' in _nsi
+      and "${If} $3 >= 1" in _nsi)
+check("升级沿用原目录不搬家",
+      'ReadRegStr $0 HKCU "Software\\AqHelperQt" "InstallDir"' in _nsi
+      and "StrCpy $INSTDIR $0" in _nsi)
+check("不再残留头像版安装包图标",
+      not os.path.exists(os.path.join(ROOT, "installer", "aq-helper-setup.ico")))
+check("应用图标仍是原来那张（164157 字节）",
+      os.path.getsize(os.path.join(ROOT, "app", "app.ico")) == 164157)
+check("通知头像三张图也未被改动",
+      os.path.getsize(os.path.join(ROOT, "app", "app_icon.png")) == 113852
+      and os.path.getsize(os.path.join(ROOT, "app", "app_icon_38.png")) == 3681
+      and os.path.getsize(os.path.join(ROOT, "app", "app_icon_76.png")) == 12076)
+# 只清指向自己的自启/任务，别误删安装版留下的那份（全用假函数，不碰真注册表）
+import subprocess as _sp
+_saved = (core._reg_get_value, core.set_bootrun_task, core.set_autostart,
+          core.sched_query_xml, core.write_self_remove_bat, _sp.run, _sp.Popen, sys.executable)
+_calls = []
+try:
+    sys.frozen = True
+    sys.executable = r"G:\green\aq-helper.exe"
+    core._reg_get_value = lambda n: {
+        core.BOOTRUN_VALUE: '"G:\\green\\aq-helper.exe" --bootrun --src=boot',
+        core.GUI_VALUE: '"F:\\AqHelperQt\\aq-helper.exe"',
+    }.get(n, "")
+    core.set_bootrun_task = lambda w: _calls.append(("bootrun", w)) or True
+    core.set_autostart = lambda w: _calls.append(("gui", w)) or True
+    core.sched_query_xml = lambda: "<Command>G:\\green\\aq-helper.exe</Command>"
+    core.write_self_remove_bat = lambda *a, **k: "X:\\fake.bat"
+    _sp.run = lambda *a, **k: _calls.append(("schtasks", a[0]))
+    _sp.Popen = lambda *a, **k: _calls.append(("popen", a[0]))
+    _ok, _msg = core.portable_uninstall()
+    check("绿色版卸载能启动", _ok)
+    check("清掉指向自己的开机跑", ("bootrun", False) in _calls)
+    check("不动指向别的版本的开机项", not any(c[0] == "gui" for c in _calls))
+    check("删掉指向自己的定时任务",
+          any(c[0] == "schtasks" and "/delete" in c[1] for c in _calls))
+    check("拉起自删脚本", any(c[0] == "popen" for c in _calls))
+finally:
+    (core._reg_get_value, core.set_bootrun_task, core.set_autostart,
+     core.sched_query_xml, core.write_self_remove_bat, _sp.run, _sp.Popen, sys.executable) = _saved
+    if hasattr(sys, "frozen"):
+        del sys.frozen
+check("账号删除按钮仍在主界面（上一次挪错了，已还原）",
+      hasattr(win, "btn_delete_acc") and not hasattr(dlg, "btn_delete_acc"))
 for attr in ("chk_autorun", "chk_autostart", "r_sched_default", "r_sched_custom",
              "r_sched_off", "sp_sched_min", "ed_sched_start", "ed_sched_end",
              "r_sched_silent", "r_sched_popup", "chk_notify", "chk_clean",
@@ -343,6 +472,20 @@ check("改名同名冲突不覆盖已有配置", _ok3 and os.path.exists(_cp)
       and os.path.exists(os.path.join(_td, _m2)) and "保持不变" in _m3)
 shutil.rmtree(_td, ignore_errors=True)
 check("商店/奖励窗支持改名后刷新账号下拉", hasattr(ShopDialog, "reload_accounts") and hasattr(RewardsDialog, "reload_accounts"))
+# 奖励窗四种状态都要能渲染出来（曾经 btext/bcol  unpack 写错，一有数据就抛 ValueError）
+_rw = RewardsDialog(win)
+_rw.show(); pump(app, 0.25)
+_rw._fetch_path = "smoke"
+_rw._on_data(("smoke", {"signinDays": 3, "isSigninToday": 1, "activeScore": 78,
+                        "sign": [{"state": s, "name": "第%d天" % i}
+                                 for i, s in enumerate(("got", "today", "can", "none"), 1)],
+                        "week": [{"state": "got", "name": "活跃度礼包"}]}))
+pump(app, 0.25)
+_rtxt = [w.text() for w in _rw.findChildren(QLabel)]
+check("奖励窗四种领取状态都能渲染（不再 unpack 崩）",
+      {"✅ 已领", "👉 今天", "🎁 可领", "未领取"} <= set(_rtxt))
+check("奖励窗汇总正常", _rw.status_label.text() == "已签 3 天 · 活跃度 78")
+_rw.reject(); pump(app, 0.25)
 # 物品详情 / 市场价
 check("库存文案与小程序同口径", core.shop_stock_text(7, 10) == "非常充足"
       and core.shop_stock_text(4, 10) == "较为充足" and core.shop_stock_text(1, 10) == "即将售罄"
@@ -396,8 +539,277 @@ os.remove(_bat)
 _upd.reject(); pump(app, 0.1)
 check("状态着色区分成功/失败", win._status_tone("全自动完成") == "ok" and win._status_tone("部分步骤有异常") == "err")
 
+print("[体检] 修复和检查")
+check("开机条上不再放体检按钮（已挪进设置）",
+      not any("修复和检查" in getattr(b, "text", lambda: "")() for b in win.aux_btns))
+_hitems = core.health_check(repair=False)
+check("体检覆盖开机/后台/完整性/运行环境四块",
+      {i["group"] for i in _hitems} == {"开机", "后台", "完整性", "运行环境"}, str({i["group"] for i in _hitems}))
+check("体检每项都有状态和说明",
+      all(i.get("state") in ("ok", "warn", "bad", "fixed", "fail") and i.get("name") and "detail" in i
+          for i in _hitems))
+check("体检包含开机两项与定时后台任务",
+      {"开机后自动跑一遍", "开机自启动本程序", "定时后台跑"} <= {i["name"] for i in _hitems})
+check("体检包含脚本/运行环境/配置可写",
+      {"业务脚本", "内置 Python 运行环境", "配置目录可写"} <= {i["name"] for i in _hitems})
+_rep = core.health_check(repair=True)
+check("源码模式修复不动真实开机/后台设置",
+      not any(i["group"] in ("开机", "后台") and i["state"] in ("fixed", "fail") for i in _rep))
+# 源码模式没有随包副本可释放，缺脚本不能标成「可一键修复」（否则点了必然失败）
+_tasks_bak = core.TASKS
+try:
+    core.TASKS = list(core.TASKS) + [("假的", "_不存在的脚本_qa.py")]
+    _mi = [i for i in core.health_check(repair=False) if i["name"] == "业务脚本"][0]
+    check("源码模式缺脚本如实标成不可一键修复",
+          _mi["state"] == "bad" and _mi["fixable"] is False)
+    check("源码模式缺脚本给出人工补救办法", "手动" in _mi["detail"])
+    _mi2 = [i for i in core.health_check(repair=True) if i["name"] == "业务脚本"][0]
+    check("源码模式点修复不谎报 fixed", _mi2["state"] == "bad")
+finally:
+    core.TASKS = _tasks_bak
+# 启动自愈在源码模式必须闭嘴：实测过它会把安装版自启命令改指到源码脚本
+_sh_saved = (core.has_bootrun_task, core.bootrun_cmd_tag_ok, core.set_bootrun_task,
+             core.sched_query_xml, core.sched_apply, core.heal_leftover_proxy)
+_sh_calls = []
+try:
+    core.has_bootrun_task = lambda: False
+    core.bootrun_cmd_tag_ok = lambda: False
+    core.set_bootrun_task = lambda w: _sh_calls.append(("bootrun", w)) or (True, "")
+    core.sched_query_xml = lambda: None
+    core.sched_apply = lambda *a, **k: _sh_calls.append(("sched", a)) or (True, "")
+    core.heal_leftover_proxy = lambda: False
+    win._startup_worker({"auto_run_on_boot": True, "schedule_mode": "default"}, sched=True)
+    pump(app, 0.1)
+    check("源码模式启动自愈不改开机自启项", not any(c[0] == "bootrun" for c in _sh_calls))
+    check("源码模式启动自愈不重建计划任务", not any(c[0] == "sched" for c in _sh_calls))
+finally:
+    (core.has_bootrun_task, core.bootrun_cmd_tag_ok, core.set_bootrun_task,
+     core.sched_query_xml, core.sched_apply, core.heal_leftover_proxy) = _sh_saved
+_hd = HealthDialog(win)
+_hd.show(); pump(app, 0.2)
+check("体检窗有重新检查/一键修复按钮", hasattr(_hd, "btn_recheck") and hasattr(_hd, "btn_fix"))
+_hd._render(_hitems); pump(app, 0.15)
+check("体检结果能渲染出行", _hd.rows.count() >= len(_hitems))
+check("没有可自动修的项时一键修复置灰",
+      _hd.btn_fix.isEnabled() == any(i["state"] in ("warn", "bad") and i.get("fixable")
+                                    for i in _hitems))
+_hd._render([{"group": "开机", "name": "示例", "state": "bad", "detail": "x", "fixable": True}]); pump(app, 0.1)
+check("有可修项时一键修复可点并显示数量",
+      _hd.btn_fix.isEnabled() and "1" in _hd.btn_fix.text())
+_hd._render([{"group": "开机", "name": "示例", "state": "bad", "detail": "x", "fixable": False},
+             {"group": "完整性", "name": "脚本", "state": "bad", "detail": "y", "fixable": True}])
+pump(app, 0.1)
+check("不可修的项不算进一键修复计数", _hd.btn_fix.text() == "一键修复（1）")
+check("不可修的项写明原因", "不能自动修" in _hd.lab_sum.text() or "手动处理" in _hd.lab_sum.text())
+_hd._render([{"group": "开机", "name": "示例", "state": "bad", "detail": "x", "fixable": False}])
+pump(app, 0.1)
+check("全都不能自动修时按钮置灰而不是假装能修", not _hd.btn_fix.isEnabled())
+_hd.reject(); pump(app, 0.1)
+
+# ---------- 进出场动效 + 弹窗里的鼠标光源 ----------
+from PySide6.QtCore import QPoint, QPointF
+from PySide6.QtGui import QMouseEvent
+
+_md = GlassMessage(win, "动效", "进场退场")
+_md.show(); pump(app, 0.02)
+check("弹窗进场是淡入而不是硬切", _md.windowOpacity() < 0.95,
+      "op=%.2f" % _md.windowOpacity())
+pump(app, 0.45)
+wait_until(app, lambda: abs(_md.windowOpacity() - 1.0) < 0.01)
+check("弹窗落定后完全不透明", abs(_md.windowOpacity() - 1.0) < 0.01)
+check("弹窗落定回到目标位置", (_md.x(), _md.y()) == _md._motion._home)
+check("弹窗背景光团在流动", _md._flow.isActive())
+# 不用 QTest 挪真实光标（结果随鼠标物理位置漂），直接派发一个坐标确定的移动事件，
+# 一样会经过 QApplication.notify 的应用级过滤器，能验出「过滤器有没有装上」
+_c = QPoint(_md.width() // 2, _md.height() // 2)
+_g = QPointF(_md.mapToGlobal(_c))
+QApplication.sendEvent(_md, QMouseEvent(QEvent.MouseMove, QPointF(_c), _g,
+                                        Qt.NoButton, Qt.NoButton, Qt.NoModifier))
+pump(app, 0.12)
+check("弹窗内也有跟随鼠标的光源", _md._pointer == (_c.x(), _c.y()),
+      "pointer=%r 期望=%r" % (_md._pointer, (_c.x(), _c.y())))
+_out = QPointF(_md.mapToGlobal(QPoint(_md.width() + 40, _md.height() + 40)))
+QApplication.sendEvent(_md, QMouseEvent(QEvent.MouseMove, QPointF(-40, -40), _out,
+                                        Qt.NoButton, Qt.NoButton, Qt.NoModifier))
+pump(app, 0.12)
+check("鼠标移出弹窗后光源熄灭", _md._pointer is None)
+_md.reject()
+wait_until(app, lambda: (not _md.isVisible()) or _md.windowOpacity() < 0.99, timeout=1.0)
+check("弹窗退场是淡出而不是瞬间消失",
+      _md.isVisible() and _md.windowOpacity() < 0.99,
+      "vis=%s op=%.2f" % (_md.isVisible(), _md.windowOpacity()))
+wait_until(app, lambda: not _md.isVisible())
+check("退场动画结束后弹窗真正关闭", not _md.isVisible())
+
+# ---------- 最大化 / 还原（放大缩小）过渡 ----------
+_r0 = win.geometry().getRect()
+win.toggle_max()
+_mid = wait_until(app, lambda: win.geometry().width() > _r0[2] + 40 and not win.isMaximized(),
+                  timeout=1.5)
+check("放大有中间过渡尺寸，不是一步跳到位", _mid)
+wait_until(app, lambda: win.isMaximized() and not win._max_animating)
+check("放大落位后圆角关闭、按钮变还原", win._flat_corners and win.btn_max.text() == "❐")
+wait_until(app, lambda: win._glass is not None)   # 落位后 80ms 才挂，别等早了
+check("放大后玻璃重新挂回", win._glass is not None)
+win.toggle_max()
+_shrunk = wait_until(app, lambda: win.geometry().width() < 2400 and not win.isMaximized(),
+                     timeout=1.5)
+check("缩小有中间过渡尺寸（最大化态下 setGeometry 会被忽略，必须先退回普通态）", _shrunk)
+wait_until(app, lambda: not win.isMaximized() and not win._max_animating)
+check("缩小精确回到原来的尺寸和位置", win.geometry().getRect() == _r0,
+      "%r vs %r" % (win.geometry().getRect(), _r0))
+wait_until(app, lambda: win._glass is not None)
+check("缩小后玻璃重新挂回", win._glass is not None)
+
+# ---------- 商店刷新：交叉淡入淡出，不硬切 ----------
+_sh = ShopDialog(win)
+_sh._init_timer.stop()          # 别让它去真查商店，测试只用合成数据
+_sh.show(); pump(app, 0.3)
+
+
+def _tr(n):
+    return {"has_refreshed": False,
+            "trades": [{"sell_id": 100 + i, "sell_name": "物品%d" % i, "sell_num": 1,
+                        "sell_price": 1000, "cost": []} for i in range(n)]}
+
+
+_sh.render(_tr(3)); pump(app, 0.3)
+_sh.render(_tr(6))
+_dip = wait_until(app, lambda: (_sh.content.graphicsEffect() is not None
+                                and _sh.content.graphicsEffect().opacity() < 0.9), timeout=1.5)
+check("商店刷新先淡出旧内容", _dip)
+wait_until(app, lambda: _sh.content.graphicsEffect() is None, timeout=2.5)
+check("商店刷新后淡回不透明并摘掉离屏效果", _sh.content.graphicsEffect() is None)
+check("商店刷新后卡片数正确", _sh.grid.count() == 6)
+_sh.reject(); wait_until(app, lambda: not _sh.isVisible())
+
+# ---------- 最小化 / 任务栏恢复 ----------
+win.minimize_animated()
+check("最小化先淡出再收进任务栏",
+      wait_until(app, lambda: win.windowOpacity() < 0.9, timeout=1.5))
+wait_until(app, lambda: win.isMinimized())
+wait_until(app, lambda: abs(win.windowOpacity() - 1.0) < 0.01)
+check("最小化后不透明度复位（下次好从0淡入）", abs(win.windowOpacity() - 1.0) < 0.01)
+win.showNormal()
+check("任务栏点回来是淡入而不是硬闪",
+      wait_until(app, lambda: win.windowOpacity() < 0.9, timeout=1.5))
+wait_until(app, lambda: abs(win.windowOpacity() - 1.0) < 0.01)
+check("恢复后完全不透明", abs(win.windowOpacity() - 1.0) < 0.01)
+
 win.close()
-pump(app, 0.2)
+wait_until(app, lambda: (not win.isVisible()) or win.windowOpacity() < 0.99, timeout=1.0)
+check("关软件也走淡出动画", win._exiting and win.isVisible())
+wait_until(app, lambda: not win.isVisible())
+check("退场结束后主窗真正关闭", not win.isVisible())
+
+# ---------- 加载画面：至少停留 + 淡出 ----------
+from app_qt.main import (SPLASH_MS_DEFAULT, SPLASH_MS_MIN, SPLASH_MS_MAX,
+                         splash_ms_of, _make_splash, _fade_out_splash)
+check("加载画面默认停留比原来长（旧版实际只可见约550ms）", SPLASH_MS_DEFAULT >= 1200)
+check("老配置没这个键走默认", splash_ms_of({}) == SPLASH_MS_DEFAULT)
+check("加载画面时长脏值夹回合法区间",
+      splash_ms_of({"splash_ms": 1}) == SPLASH_MS_MIN
+      and splash_ms_of({"splash_ms": 999999}) == SPLASH_MS_MAX
+      and splash_ms_of({"splash_ms": "abc"}) == SPLASH_MS_DEFAULT)
+check("加载画面时长可调且默认值落盘", hasattr(dlg, "sp_splash_ms")
+      and dlg.sp_splash_ms.minimum() == SPLASH_MS_MIN
+      and dlg.sp_splash_ms.maximum() == SPLASH_MS_MAX)
+dlg.sp_splash_ms.setValue(2200)
+dlg._reset_defaults()
+check("恢复默认把加载画面时长也复位", dlg.sp_splash_ms.value() == SPLASH_MS_DEFAULT)
+_sp2 = _make_splash()
+if _sp2 is None:
+    check("加载画面能创建", False)
+else:
+    _sp2.show(); pump(app, 0.15)
+    _fade_out_splash(_sp2, win)
+    check("加载画面是淡出而不是硬切",
+          wait_until(app, lambda: 0.02 < _sp2.windowOpacity() < 0.98, timeout=1.5))
+    check("淡出结束后加载画面真正收掉",
+          wait_until(app, lambda: not _sp2.isVisible(), timeout=2.0))
+
+# ---------- 加载画面 0→100 进度 ----------
+from app_qt.main import _splash_pixmap, _SplashProgress, SPLASH_W, SPLASH_H
+_pm0 = _splash_pixmap(0, "正在启动…")
+_pm50 = _splash_pixmap(50, "准备界面…")
+_pm100 = _splash_pixmap(100, "准备就绪")
+check("加载画面帧尺寸一致（换帧不会跳大小）",
+      all((p.width(), p.height()) == (SPLASH_W, SPLASH_H) for p in (_pm0, _pm50, _pm100)))
+_i0, _i50, _i100 = _pm0.toImage(), _pm50.toImage(), _pm100.toImage()
+_track_y = 126
+_diff_0_50 = sum(1 for x in range(28, SPLASH_W - 28)
+                 if _i0.pixelColor(x, _track_y) != _i50.pixelColor(x, _track_y))
+_diff_50_100 = sum(1 for x in range(28, SPLASH_W - 28)
+                   if _i50.pixelColor(x, _track_y) != _i100.pixelColor(x, _track_y))
+check("进度条真的随百分比变化（0→50→100 槽内像素不同）",
+      _diff_0_50 > 40 and _diff_50_100 > 40, "0→50=%d 50→100=%d" % (_diff_0_50, _diff_50_100))
+check("进度越界被夹住不画崩",
+      not _splash_pixmap(-20, "x").isNull() and not _splash_pixmap(999, "x").isNull())
+_sp3 = _make_splash()
+_pg = _SplashProgress(_sp3, 700)
+_pg.stage(30, "甲")
+_pg.stage(10, "乙")
+check("里程碑只升不降（后到的小值不会把进度拽回去）", _pg._pct >= 30)
+_sp3.show(); pump(app, 0.1)
+_pg.run_to_end(win)
+_mid = wait_until(app, lambda: 30 < _pg._pct < 100, timeout=2.0)
+check("收尾段进度是平滑推进而不是直接跳 100", _mid)
+check("加载画面最终走到 100%", wait_until(app, lambda: _pg._pct >= 100.0, timeout=3.0))
+check("到 100% 后自动淡出收掉", wait_until(app, lambda: not _sp3.isVisible(), timeout=2.5))
+
+# ---------------- 第三方悬浮层注入检测
+print("-" * 52)
+_real_mods = core._loaded_modules
+_k, _f = core.scan_overlay_injection()
+check("注入扫描能跑通且返回两组名单", isinstance(_k, list) and isinstance(_f, list))
+_flagged = {os.path.normcase(x["path"]) for x in _k + _f}
+_own = [m for m in _real_mods()
+        if os.path.normcase(m).startswith(os.path.normcase(sys.prefix))]
+check("自家 Qt/Python 模块不被误报", not [m for m in _own if os.path.normcase(m) in _flagged],
+      "自家 %d 个" % len(_own))
+
+_WIN = os.environ.get("SystemRoot") or r"C:\Windows"
+_fake = [
+    r"C:\Users\x\AppData\Local\GamePPSdk\1.2.3\GPP64.dll",
+    r"C:\Program Files\RivaTuner Statistics Server\RTSSHooks64.dll",
+    r"C:\Steam\gameoverlayrenderer64.dll",
+    r"C:\Windows\System32\nvspcap64.dll",
+    r"C:\Users\x\AppData\Local\Discord\app-1.0\DiscordHook64.dll",
+    r"C:\obs-studio\data\obs-plugins\win-capture\graphics-hook64.dll",
+    r"C:\SogouInput\Components\ImeHook.dll",
+    _WIN + r"\System32\user32.dll",
+    _WIN + r"\System32\dxgi.dll",
+]
+core._loaded_modules = lambda: list(_fake)
+try:
+    _k2, _f2 = core.scan_overlay_injection()
+    _names = {x["name"].lower() for x in _k2}
+    check("认得出游戏加加", "gpp64.dll" in _names)
+    check("认得出 RTSS / 微星小飞机", "rtsshooks64.dll" in _names)
+    check("认得出 Steam 覆盖", "gameoverlayrenderer64.dll" in _names)
+    check("认得出 NVIDIA 覆盖（装在系统目录也认）", "nvspcap64.dll" in _names)
+    check("认得出 Discord 覆盖", "discordhook64.dll" in _names)
+    check("认得出 OBS 捕获钩子", "graphics-hook64.dll" in _names)
+    check("认不出的第三方模块走目录兜底列出",
+          "imehook.dll" in {x["name"].lower() for x in _f2})
+    check("系统 DLL 不误报", "user32.dll" not in _names and
+          "user32.dll" not in {x["name"].lower() for x in _f2})
+    check("系统目录里的 dxgi.dll 不算画质代理", "dxgi.dll" not in _names)
+    core._loaded_modules = lambda: [r"E:\Games\dxgi.dll"]
+    _k3, _ = core.scan_overlay_injection()
+    check("非系统目录的 dxgi.dll 判为画质代理", bool(_k3))
+finally:
+    core._loaded_modules = _real_mods
+
+_env_items = [i for i in core.health_check() if i["group"] == "运行环境"]
+check("体检里有运行环境这一项", len(_env_items) == 1)
+check("这一项永不标成可一键修复", all(not i["fixable"] for i in _env_items))
+_env_rep = [i for i in core.health_check(repair=True) if i["group"] == "运行环境"]
+check("一键修复不会把它变成 fixed/fail",
+      all(i["state"] not in ("fixed", "fail") for i in _env_rep))
+from app_qt.main import HealthDialog  # noqa: E402
+_note = HealthDialog._manual_note({"group": "运行环境", "state": "warn", "fixable": False})
+check("不能自动修的原因写清了且不推荐置顶", "别的软件" in _note and "置顶" in _note)
 
 print("=" * 52)
 if fails:

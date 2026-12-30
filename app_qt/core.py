@@ -7,6 +7,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 
@@ -42,6 +43,18 @@ ASSETS = os.path.join(BASE_DIR, "assets")
 UPDATE_DIR = os.path.join(BASE_DIR, "updates")
 
 
+def uninstaller_path():
+    """安装版卸载程序的位置；源码运行 / 绿色版直接跑 exe 时返回空串。
+
+    NSIS 把 uninstall.exe 写在安装目录（就是 BASE_DIR）。它会先结束本进程再删文件，
+    并且只删程序自己的东西，config 里的账号绑定/Cookie/设置一律保留。
+    """
+    if not getattr(sys, "frozen", False):
+        return ""
+    p = os.path.join(BASE_DIR, "uninstall.exe")
+    return p if os.path.isfile(p) else ""
+
+
 def _bundle_version():
     try:
         with open(os.path.join(BUNDLE_DIR, "version.json"), encoding="utf-8") as f:
@@ -57,11 +70,12 @@ _VERSIONED_SEED = ("tools", "runtime", "assets/itemdb", "assets/craft",
 _KEEP_SEED = ("config/settings.example.json",)
 
 
-def _seed_from_bundle():
+def _seed_from_bundle(force=False):
     """把随包只读数据释放到 exe 目录，让绿色版/安装版自带脚本与物品库。
 
     ★ 用 .seed_version 记已释放的版本：版本变了就覆盖刷新 _VERSIONED_SEED，
       不然「低版本升到高版本」只换了 exe，tools/runtime 还是旧的。
+    force=True 供「修复和检查」用：文件被杀毒删了/手动删了，版本号没变也要补回来。
     用户数据（Cookie / settings.json / 缓存）一概不碰。
     目录不可写时静默跳过，不让界面起不来。
     """
@@ -74,7 +88,7 @@ def _seed_from_bundle():
             old = f.read().strip()
     except Exception:
         old = ""
-    refresh = bool(ver) and old != ver
+    refresh = bool(force) or (bool(ver) and old != ver)
     for rel in _VERSIONED_SEED + _KEEP_SEED:
         src = os.path.join(BUNDLE_DIR, rel.replace("/", os.sep))
         dst = os.path.join(BASE_DIR, rel.replace("/", os.sep))
@@ -100,15 +114,19 @@ def _seed_from_bundle():
 
 _seed_from_bundle()
 
-if getattr(sys, "frozen", False):
-    # 随包运行时优先：没装 Python 的电脑也能跑 tools 里的业务脚本。
-    _py_cands = [os.path.join(BASE_DIR, "runtime", "aq-helper.exe"),
+def _pick_py():
+    """选解释器。随包运行时优先；修复补回 runtime 后要重新选一次。"""
+    if getattr(sys, "frozen", False):
+        cands = [os.path.join(BASE_DIR, "runtime", "aq-helper.exe"),
                  os.path.join(BASE_DIR, "runtime", "python", "python.exe"),
                  os.path.join(BASE_DIR, "runtime", "python.exe")]
-    PY = (next((p for p in _py_cands if os.path.isfile(p)), None)
-          or shutil.which("python") or shutil.which("py") or "python")
-else:
-    PY = sys.executable
+        return (next((p for p in cands if os.path.isfile(p)), None)
+                or shutil.which("python") or shutil.which("py") or "python")
+    return sys.executable
+
+
+# 随包运行时优先：没装 Python 的电脑也能跑 tools 里的业务脚本。
+PY = _pick_py()
 NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
 
 TASKS = [
@@ -1126,6 +1144,104 @@ def write_apply_bat(new_exe, target_exe, pid, relaunch_args=""):
     return bat
 
 
+def write_self_remove_bat(pid=None):
+    """绿色版/便携版自删脚本：等本进程退出 → 删程序文件 → 清快捷方式与登记 → 自删。
+
+    只删程序自己的东西，**config 一律保留**（账号绑定/Cookie/设置/桌面存档），
+    和安装版卸载同一个口径；最后用非递归 rmdir，目录里还剩 config 就不会被删掉。
+    延时用 ping 而不是 timeout：本脚本以 NO_WINDOW 拉起，没有控制台 timeout 会直接报错。
+    """
+    exe = sys.executable
+    d = BASE_DIR
+    name = os.path.basename(exe)
+    pid = int(pid or os.getpid())
+    bat = os.path.join(tempfile.gettempdir(), "aq_self_remove_%d.bat" % pid)
+    tpl = (
+        "@echo off\r\n"
+        "setlocal enabledelayedexpansion\r\n"
+        "set /a N=0\r\n"
+        ":wait\r\n"
+        'tasklist /FI "PID eq @PID@" 2>nul | find "@PID@" >nul 2>nul\r\n'
+        "if errorlevel 1 goto clean\r\n"
+        "set /a N+=1\r\n"
+        "if !N! GEQ 60 goto clean\r\n"
+        "ping -n 2 127.0.0.1 >nul 2>nul\r\n"
+        "goto wait\r\n"
+        ":clean\r\n"
+        # 等满 60 轮还没退（卡死/托盘残留）就强杀，跟安装版卸载同一手；
+        # 删 exe 再重试 30 轮：句柄释放有延迟，一次删不掉就放弃会留下删不掉的文件夹
+        'taskkill /F /IM "@NAME@" >nul 2>nul\r\n'
+        "ping -n 2 127.0.0.1 >nul 2>nul\r\n"
+        "set /a M=0\r\n"
+        ":delexe\r\n"
+        'del /F /Q "@DIR@\\@NAME@" >nul 2>nul\r\n'
+        'if not exist "@DIR@\\@NAME@" goto rest\r\n'
+        "set /a M+=1\r\n"
+        "if !M! GEQ 30 goto rest\r\n"
+        "ping -n 2 127.0.0.1 >nul 2>nul\r\n"
+        "goto delexe\r\n"
+        ":rest\r\n"
+        'del /F /Q "@DIR@\\@NAME@.newtmp" >nul 2>nul\r\n'
+        'del /F /Q "@DIR@\\_apply_update.bat" >nul 2>nul\r\n'
+        'del /F /Q "@DIR@\\.seed_version" >nul 2>nul\r\n'
+        'del /F /Q "@DIR@\\uninstall.exe" >nul 2>nul\r\n'
+        'rmdir /S /Q "@DIR@\\tools" >nul 2>nul\r\n'
+        'rmdir /S /Q "@DIR@\\runtime" >nul 2>nul\r\n'
+        'rmdir /S /Q "@DIR@\\assets" >nul 2>nul\r\n'
+        'rmdir /S /Q "@DIR@\\updates" >nul 2>nul\r\n'
+        'rmdir /S /Q "@DIR@\\logs" >nul 2>nul\r\n'
+        'del /F /Q "%USERPROFILE%\\Desktop\\暗区突围无限小助手.lnk" >nul 2>nul\r\n'
+        'del /F /Q "%USERPROFILE%\\Desktop\\卸载 暗区突围无限小助手.lnk" >nul 2>nul\r\n'
+        'rmdir /S /Q "%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\暗区突围无限小助手" >nul 2>nul\r\n'
+        'reg delete "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\AqHelperQt" /f >nul 2>nul\r\n'
+        'reg delete "HKCU\\Software\\AqHelperQt" /f >nul 2>nul\r\n'
+        # 通知身份和 aqhelper:// 协议也是程序自己注册的，不清掉会留下指向已删 exe 的死命令
+        'reg delete "HKCU\\Software\\Classes\\AppUserModelId\\AQDailySign.LiquidGlass.Helper" /f >nul 2>nul\r\n'
+        'reg delete "HKCU\\Software\\Classes\\aqhelper" /f >nul 2>nul\r\n'
+        'rmdir "@DIR@" >nul 2>nul\r\n'
+        'del /F /Q "%~f0" >nul 2>nul\r\n'
+        "exit /b 0\r\n"
+    )
+    script = (tpl.replace("@DIR@", d)
+                 .replace("@NAME@", name)
+                 .replace("@PID@", str(pid)))
+    with open(bat, "w", encoding="gbk", errors="replace") as f:
+        f.write(script)
+    return bat
+
+
+def portable_uninstall():
+    """绿色版卸载：先清掉指向自己的开机项/计划任务，再拉起自删脚本。
+
+    返回 (ok, msg)。源码运行一律拒绝——那是仓库，不能删。
+    只清「命令确实指向本 exe」的自启项和计划任务，别误删安装版留下的那一份。
+    """
+    if not getattr(sys, "frozen", False):
+        return False, "源码运行模式不能自删（那是代码仓库）"
+    exe = os.path.normcase(sys.executable)
+    removed = []
+    for value, setter in ((BOOTRUN_VALUE, set_bootrun_task), (GUI_VALUE, set_autostart)):
+        try:
+            cmd = _reg_get_value(value)
+            if cmd and os.path.normcase(_cmd_exe_path(cmd)) == exe:
+                setter(False)
+                removed.append(value)
+        except Exception:
+            pass
+    try:
+        xml = sched_query_xml()
+        m = re.search(r"<Command>([^<]*)</Command>", xml or "")
+        if m and os.path.normcase(_xml_unescape(m.group(1)).strip()) == exe:
+            subprocess.run(["schtasks", "/delete", "/tn", SCHED_TASK, "/f"],
+                           capture_output=True, timeout=20, creationflags=NO_WINDOW)
+            removed.append(SCHED_TASK)
+    except Exception:
+        pass
+    bat = write_self_remove_bat()
+    subprocess.Popen(["cmd.exe", "/c", bat], creationflags=NO_WINDOW, close_fds=True)
+    return True, "已清掉 %d 项系统设置，退出后自动删除程序文件（config 保留）" % len(removed)
+
+
 def apply_update_and_restart(new_exe, relaunch_args=""):
     """frozen 模式：写 bat 并拉起它，然后调用方退出进程让 bat 完成替换+重启。"""
     target = sys.executable
@@ -1911,3 +2027,383 @@ def detect_mini_program():
         return False, "没有检测到小程序进程（WeChatAppEx / QQ 都没在跑）"
     except Exception as e:
         return False, "进程检测失败：%r" % (e,)
+
+
+# ------------------------------------------------------------------ 修复和检查
+def reseed_bundle():
+    """按随包内容强制补回脚本/运行环境/物品库（被杀毒删了、手动删了都能补）。"""
+    global PY
+    if not getattr(sys, "frozen", False) or BUNDLE_DIR == BASE_DIR:
+        return False, "源码运行模式无需释放，脚本就在仓库里"
+    try:
+        _seed_from_bundle(force=True)
+        PY = _pick_py()
+        return True, "已按随包内容补回脚本与运行环境"
+    except Exception as e:
+        return False, "补回失败：%r" % (e,)
+
+
+def _can_reseed():
+    """随包释放这条路走不走得通。源码运行时没有随包副本，reseed 必然失败，
+    那就不能把项目标成「可一键修复」——否则点了只会得到一句失败，等于没用。"""
+    return bool(getattr(sys, "frozen", False)) and BUNDLE_DIR != BASE_DIR
+
+
+def _cmd_exe_path(cmd):
+    """从 Run 键命令里取第一个路径，用来判断它指向的程序还在不在。"""
+    m = re.match(r'\s*"([^"]+)"', cmd or "")
+    if m:
+        return m.group(1)
+    return (cmd or "").strip().split(" ")[0].strip('"')
+
+
+def _xml_unescape(s):
+    return (str(s).replace("&lt;", "<").replace("&gt;", ">")
+            .replace("&quot;", '"').replace("&amp;", "&"))
+
+
+# ---------------------------------------------------------------- 第三方悬浮层
+# 帧率 / 录制 / 语音软件会把自己的 DLL 注入到任何有图形活动的进程里（Qt6 自带
+# D3D11/DXGI，所以本程序必然中招），它们的 OSD 就画在我们的画面上、挡住标题栏。
+# 实测：关玻璃、不 import 玻璃库、禁扩展点 mitigation、进程 ACL 加固都挡不住；
+# 唯一能挡的「只允许微软签名 DLL」会连 PySide6 一起挡死。所以这里只做「检测 + 说明」，
+# 不置顶、不改渲染、不去动别人的软件。
+#
+# 名单来源：FiveM 客户端维护的注入模块黑名单
+# (citizenfx/fivem → code/client/citicore/FileMapping.Win32.cpp)、公开模块清单，
+# 以及本机对 GamePP 的实测。名字写死只用于「叫得出是谁」，认不出的走目录兜底。
+OVERLAY_DLLS = {
+    "gpp64.dll": "游戏加加 GamePP（硬件监控悬浮条）",
+    "gpp32.dll": "游戏加加 GamePP（硬件监控悬浮条）",
+    "rtsshooks64.dll": "RivaTuner RTSS（微星小飞机 MSI Afterburner 随附的帧率 OSD）",
+    "rtsshooks.dll": "RivaTuner RTSS（微星小飞机 MSI Afterburner 随附的帧率 OSD）",
+    "gameoverlayrenderer64.dll": "Steam 游戏内覆盖",
+    "gameoverlayrenderer.dll": "Steam 游戏内覆盖",
+    "nvspcap64.dll": "NVIDIA App / ShadowPlay 录制覆盖",
+    "nvspcap.dll": "NVIDIA App / ShadowPlay 录制覆盖",
+    "discordhook64.dll": "Discord 游戏内覆盖",
+    "discordhook.dll": "Discord 游戏内覆盖",
+    "overlay.x64.dll": "Discord 游戏内覆盖（旧版）",
+    "fraps64.dll": "Fraps 帧率显示",
+    "fraps.dll": "Fraps 帧率显示",
+    "bdcam64.dll": "Bandicam 录制覆盖",
+    "bdcam.dll": "Bandicam 录制覆盖",
+    "playclawhook64.dll": "PlayClaw 帧率 / 录制覆盖",
+    "graphics-hook64.dll": "OBS 游戏捕获钩子",
+    "graphics-hook32.dll": "OBS 游戏捕获钩子",
+    "owclient.dll": "Overwolf 覆盖",
+    "ow-graphics-hook64.dll": "Overwolf 图形钩子",
+    "ow-graphics-vulkan.dll": "Overwolf 图形钩子",
+    "twitchnativeoverlay64.dll": "Twitch 原生覆盖",
+    "mirillisactionvulkanlayer.dll": "Mirillis Action! 录制层",
+    "nahimicosd.dll": "Nahimic 音效 OSD",
+    "audiodevprops2.dll": "Nahimic / A-Volute 音效 OSD",
+    "gtii-osd64.dll": "微星 / Nahimic OSD",
+    "gtiii-osd64.dll": "微星 / Nahimic OSD",
+    "gfnruntimesdk.dll": "GeForce NOW 覆盖",
+    "gm_gametooldll_x64.dll": "联想 Nerve Center / Artery 游戏工具",
+    "omen_camera_x64.dll": "惠普 OMEN Gaming Hub",
+    "crashhandler64.dll": "Steam 崩溃处理器",
+    "avghooka.dll": "AVG 杀毒钩子",
+    "hmipcore64.dll": "HideMyIP",
+    "ezfrd64.dll": "USB Vibration 力反馈驱动",
+}
+# 版本号会变、名字带变体的，用子串认
+OVERLAY_SUBSTR = (
+    ("nvspcap", "NVIDIA App / ShadowPlay 录制覆盖"),
+    ("nvppex", "NVIDIA Freestyle 游戏滤镜"),
+    ("a-volute", "A-Volute / Nahimic 音效 OSD"),
+    ("rtsshooks", "RivaTuner RTSS 帧率 OSD"),
+)
+# 这些系统 DLL 若从「非 Windows 目录」加载，基本是 ReShade 之类的画质补丁代理
+_PROXY_DLLS = ("dxgi.dll", "d3d9.dll", "d3d11.dll", "d3d12.dll", "opengl32.dll")
+
+
+def _loaded_modules():
+    """本进程已加载模块的完整路径。只读自己，不碰别的进程。"""
+    if os.name != "nt":
+        return []
+    import ctypes
+    from ctypes import wintypes
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    psapi = ctypes.WinDLL("psapi", use_last_error=True)
+    # 句柄一律 c_void_p：用默认 int 会 OverflowError
+    k32.GetCurrentProcess.restype = wintypes.HANDLE
+    psapi.EnumProcessModulesEx.argtypes = [
+        wintypes.HANDLE, ctypes.POINTER(ctypes.c_void_p), wintypes.DWORD,
+        ctypes.POINTER(wintypes.DWORD), wintypes.DWORD]
+    psapi.EnumProcessModulesEx.restype = wintypes.BOOL
+    psapi.GetModuleFileNameExW.argtypes = [
+        wintypes.HANDLE, ctypes.c_void_p, wintypes.LPWSTR, wintypes.DWORD]
+    psapi.GetModuleFileNameExW.restype = wintypes.DWORD
+    h = k32.GetCurrentProcess()
+    arr = (ctypes.c_void_p * 2048)()
+    need = wintypes.DWORD()
+    if not psapi.EnumProcessModulesEx(h, arr, ctypes.sizeof(arr),
+                                      ctypes.byref(need), 0x03):
+        return []
+    n = min(need.value // ctypes.sizeof(ctypes.c_void_p), len(arr))
+    buf = ctypes.create_unicode_buffer(1024)
+    out = []
+    for i in range(n):
+        if psapi.GetModuleFileNameExW(h, arr[i], buf, len(buf)):
+            out.append(buf.value)
+    return out
+
+
+def _trusted_module_dirs():
+    """自己的地盘 + 系统目录。落在这之外的模块才值得看一眼。
+
+    故意不把 Program Files 算进来：第三方工具大多装在那儿，算进来就漏了。
+    认不出名字的只当「外来模块」如实列出，不报警，所以多列几个也不吓人。
+    """
+    dirs = [BASE_DIR, BUNDLE_DIR, ASSETS,
+            sys.prefix, sys.base_prefix, os.path.dirname(sys.executable),
+            os.environ.get("SystemRoot") or r"C:\Windows"]
+    # Qt 插件、随包运行时都在这些目录下，别误报成外来户
+    return [os.path.normcase(os.path.normpath(d)) for d in dirs if d]
+
+
+def scan_overlay_injection():
+    """扫本进程被塞进来的第三方模块。
+
+    返回 (known, foreign)：
+      known   = 认得出是谁的悬浮层 / 钩子 / 画质代理
+      foreign = 认不出、但不在可信目录里的模块（输入法、安全软件等，未必有害）
+    每项 {name, path, vendor}。全程只读，不改任何东西。
+    """
+    known, foreign = [], []
+    trusted = _trusted_module_dirs()
+    winroot = os.path.normcase(os.path.normpath(
+        os.environ.get("SystemRoot") or r"C:\Windows"))
+    for path in _loaded_modules():
+        base = os.path.basename(path).lower()
+        low = os.path.normcase(os.path.normpath(path))
+        vendor = OVERLAY_DLLS.get(base)
+        if not vendor:
+            for frag, name in OVERLAY_SUBSTR:
+                if frag in base:
+                    vendor = name
+                    break
+        in_win = low.startswith(winroot + os.sep)
+        if not vendor and base in _PROXY_DLLS and not in_win:
+            vendor = "画质补丁 / ReShade 之类的图形代理 DLL"
+        if vendor:
+            known.append({"name": os.path.basename(path), "path": path,
+                          "vendor": vendor})
+            continue
+        if not any(low.startswith(d + os.sep) or low == d for d in trusted):
+            foreign.append({"name": os.path.basename(path), "path": path,
+                            "vendor": ""})
+    return known, foreign
+
+
+def health_check(repair=False):
+    """体检开机 / 后台 / 完整性；repair=True 时对能修的直接修。
+
+    返回 [{group,name,state,detail}]，state ∈ ok/warn/bad/fixed/fail。
+    只做注册表、计划任务、文件层面的事，不模拟任何键鼠输入。
+    """
+    st = load_settings()
+    items = []
+    # ★ 源码/开发模式下不改开机自启项和计划任务：那会把用户真实安装版的自启命令
+    #   改成指向 python + 源码脚本，开机就跑不起来了。只报告，不给修复动作。
+    frozen = bool(getattr(sys, "frozen", False))
+
+    def add(group, name, state, detail, fixer=None):
+        # fixable 一定要如实带出去：源码模式下的开机/后台项、配置目录不可写等，
+        # 本来就没有自动修复动作。UI 若把它们算进「一键修复」，点了只会重新检查一遍，
+        # 用户看到的就是「点修复没用」。
+        it = {"group": group, "name": name, "state": state, "detail": detail,
+              "fixable": fixer is not None}
+        if repair and fixer is not None and state in ("warn", "bad"):
+            try:
+                ok, msg = fixer()
+            except Exception as e:
+                ok, msg = False, repr(e)
+            it["state"] = "fixed" if ok else "fail"
+            it["detail"] = detail + " → " + str(msg or "")
+        items.append(it)
+
+    # ---------------- 开机（HKCU Run 键）
+    for key, value, flag, setter, getter, label in (
+            ("run", BOOTRUN_VALUE, "--bootrun --src=boot",
+             set_bootrun_task, has_bootrun_task, "开机后自动跑一遍"),
+            ("gui", GUI_VALUE, "",
+             set_autostart, is_autostart_on, "开机自启动本程序")):
+        want = bool(st.get("auto_run_on_boot" if key == "run" else "autostart"))
+        has = getter()
+        cmd = _reg_get_value(value)
+        exp = ('"%s" %s' % launch_cmd(flag)).strip()
+        if want and not has:
+            add("开机", label, "bad", "开关是开的，注册表自启项却没了（被清理软件删掉或换过目录）",
+                (lambda s=setter: s(True)) if frozen else None)
+        elif want and has and os.path.normcase(cmd.strip()) != os.path.normcase(exp):
+            old = _cmd_exe_path(cmd)
+            if not os.path.isfile(old):
+                add("开机", label, "bad", "指向的程序已经不存在了：%s" % old,
+                    (lambda s=setter: s(True)) if frozen else None)
+            elif not frozen:
+                # 源码运行时，自启项本来就该指向装好的那份，不是「坏了」，别报异常
+                add("开机", label, "ok", "由安装版管着：%s（源码运行不改系统设置）" % old)
+            else:
+                add("开机", label, "bad", "命令是旧版或指向别的程序，通知会分不清开机跑/后台跑",
+                    (lambda s=setter: s(True)))
+        elif (not want) and has:
+            add("开机", label, "warn", "开关是关的，注册表里却还留着自启项",
+                (lambda s=setter: s(False)) if frozen else None)
+        else:
+            add("开机", label, "ok", "已开启，命令正确" if want else "未开启（符合你的设置）")
+
+    # ---------------- 后台（Windows 计划任务）
+    mode = str(st.get("schedule_mode") or "default").lower()
+    xml = sched_query_xml()
+    sargs = (mode, st.get("schedule_start") or "08:00",
+             st.get("schedule_end") or "23:00",
+             st.get("schedule_interval_min") or 60,
+             bool(st.get("schedule_popup", False)))
+    if mode == "off":
+        if xml is None:
+            add("后台", "定时后台跑", "ok", "已关闭，计划任务也不在")
+        elif "<Enabled>false</Enabled>" in xml:
+            add("后台", "定时后台跑", "ok", "已关闭（任务保留但已停用）")
+        else:
+            add("后台", "定时后台跑", "warn", "设置是关的，计划任务却还在生效",
+                (lambda: sched_apply("off")) if frozen else None)
+    elif xml is None:
+        add("后台", "定时后台跑", "bad", "设置开着，计划任务却不存在（被删或被优化软件清掉）",
+            (lambda: sched_apply(*sargs)) if frozen else None)
+    elif "<Enabled>false</Enabled>" in xml:
+        add("后台", "定时后台跑", "bad", "计划任务被停用了，到点不会跑",
+            (lambda: sched_apply(*sargs)) if frozen else None)
+    else:
+        m = re.search(r"<Command>([^<]*)</Command>", xml)
+        task_exe = _xml_unescape(m.group(1)).strip() if m else ""
+        cur_exe = launch_cmd("")[0]
+        need_tag = ("--bootrun" in xml and "--src=sched" not in xml
+                    and not bool(st.get("schedule_popup", False)))
+        if task_exe and os.path.normcase(task_exe) != os.path.normcase(cur_exe):
+            if not frozen and os.path.isfile(task_exe):
+                add("后台", "定时后台跑", "ok",
+                    "由安装版管着：%s（源码运行不改计划任务）" % task_exe)
+            else:
+                add("后台", "定时后台跑", "bad",
+                    "任务启动的不是当前这个程序：%s" % task_exe,
+                    (lambda: sched_apply(*sargs)) if frozen else None)
+        elif need_tag:
+            add("后台", "定时后台跑", "warn", "任务是旧版，完成通知分不清后台跑/开机跑",
+                (lambda: sched_apply(*sargs)) if frozen else None)
+        else:
+            add("后台", "定时后台跑", "ok", sched_status_text())
+
+    # ---------------- 完整性
+    missing = [n for _, n in TASKS if not os.path.isfile(os.path.join(TOOLS, n))]
+    if missing:
+        _tail = "缺 %d 个：%s" % (len(missing), "、".join(missing))
+        if _can_reseed():
+            add("完整性", "业务脚本", "bad", _tail, reseed_bundle)
+        else:
+            add("完整性", "业务脚本", "bad",
+                _tail + "（源码运行没有随包副本可释放，得手动把仓库 tools 里的这几个脚本补回来）")
+    else:
+        add("完整性", "业务脚本", "ok", "签到 / 刷新商店 / 领取任务 / 活跃度 四个脚本齐全")
+
+    if getattr(sys, "frozen", False):
+        if os.path.isfile(os.path.join(BASE_DIR, "runtime", "aq-helper.exe")):
+            add("完整性", "内置 Python 运行环境", "ok", "随包运行时在位")
+        else:
+            borrowed = shutil.which("python") or shutil.which("py")
+            add("完整性", "内置 Python 运行环境", "bad",
+                "随包运行时缺失" + ("，暂时借用系统 Python（换台没装 Python 的电脑就跑不了）"
+                                    if borrowed else "，系统也没装 Python → 任务全都跑不了"),
+                reseed_bundle if _can_reseed() else None)
+        lost = [n for n in ("itemdb", "item_names.json")
+                if not os.path.exists(os.path.join(ASSETS, n))]
+        if lost:
+            add("完整性", "物品库", "bad", "缺：" + "、".join(lost),
+                reseed_bundle if _can_reseed() else None)
+        else:
+            add("完整性", "物品库", "ok", "物品图片索引与名称表在位")
+        stamp = os.path.join(BASE_DIR, ".seed_version")
+        try:
+            got = open(stamp, encoding="utf-8").read().strip()
+        except Exception:
+            got = ""
+        if got != APP_VERSION:
+            add("完整性", "脚本与主程序版本一致", "bad",
+                "主程序 v%s，释放出来的脚本却是 %s（升级没释放完）" % (APP_VERSION, got or "未知版本"),
+                reseed_bundle if _can_reseed() else None)
+        else:
+            add("完整性", "脚本与主程序版本一致", "ok", "都是 v%s" % APP_VERSION)
+    else:
+        add("完整性", "内置 Python 运行环境", "ok", "源码运行模式，用当前解释器")
+
+    try:
+        os.makedirs(CONFIG_DIR, exist_ok=True)
+        probe = os.path.join(CONFIG_DIR, "_health_probe.tmp")
+        with open(probe, "w", encoding="utf-8") as f:
+            f.write("ok")
+        os.remove(probe)
+        add("完整性", "配置目录可写", "ok", CONFIG_DIR)
+    except Exception as e:
+        add("完整性", "配置目录可写", "bad",
+            "写不进去，Cookie 和设置会存不住：%r（换个非系统保护目录，或别放在只读盘）" % (e,))
+
+    try:
+        p = get_proxy_state()
+        srv = str(p.get("server") or "")
+        if (int(p.get("enabled") or 0) == 1 and "127.0.0.1" in srv
+                and "8080" in srv and not _mitm_running()):
+            add("完整性", "抓包遗留的系统代理", "bad",
+                "系统代理还停在 %s，会让整机断网" % srv,
+                lambda: (heal_leftover_proxy(), "已关闭遗留代理"))
+        else:
+            add("完整性", "抓包遗留的系统代理", "ok", "没有遗留")
+    except Exception:
+        pass
+
+    junk = [p for p in (os.path.join(BASE_DIR, "_apply_update.bat"),
+                        os.path.join(BASE_DIR, os.path.basename(sys.executable) + ".newtmp"))
+            if os.path.isfile(p)]
+    junk += glob.glob(os.path.join(UPDATE_DIR, "*.part"))
+    if junk:
+        def _clean(paths=tuple(junk)):
+            done = 0
+            for p in paths:
+                try:
+                    os.remove(p)
+                    done += 1
+                except Exception:
+                    pass
+            return done == len(paths), "清掉 %d/%d 个残留" % (done, len(paths))
+        add("完整性", "更新残留文件", "warn",
+            "%d 个没清干净的临时文件" % len(junk), _clean)
+    else:
+        add("完整性", "更新残留文件", "ok", "没有残留")
+
+    u = str(st.get("update_url") or "").strip()
+    add("完整性", "自动更新地址", "ok",
+        ("自定义：" + u) if u else "留空 → 自动使用官方默认地址")
+
+    # ---------------- 运行环境：第三方悬浮层 / 注入
+    # 只报告，不给修复动作：那是别人的软件，我们既没权限也不该去动。
+    try:
+        known, foreign = scan_overlay_injection()
+        if known:
+            who = "、".join(sorted({k["vendor"] for k in known}))
+            add("运行环境", "第三方悬浮层注入", "warn",
+                "有 %d 个第三方模块挂进了本进程：%s。它们会把帧率/温度条画在本程序画面上、"
+                "挡住标题栏。这不是本程序的毛病，程序自己也去不掉——"
+                "到对应软件里关掉「游戏内悬浮窗 / 硬件监控」，或把 aq-helper.exe 加进它的排除名单。"
+                % (len(known), who))
+        elif foreign:
+            names = "、".join(sorted({f["name"] for f in foreign})[:6])
+            add("运行环境", "第三方悬浮层注入", "ok",
+                "没有已知悬浮层。另有 %d 个非系统目录的模块（%s%s），"
+                "一般是输入法或安全软件，通常不影响界面"
+                % (len(foreign), names, " 等" if len(foreign) > 6 else ""))
+        else:
+            add("运行环境", "第三方悬浮层注入", "ok", "没有第三方模块挂进来")
+    except Exception as e:
+        add("运行环境", "第三方悬浮层注入", "ok", "这项没查成（%r），不影响其它检查" % (e,))
+    return items

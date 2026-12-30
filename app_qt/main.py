@@ -22,13 +22,13 @@ if __package__ in (None, ""):
 else:
     from . import core, theme
 
-from PySide6.QtCore import (QEvent, QEasingCurve, QObject, QPointF, QRectF,
+from PySide6.QtCore import (QEvent, QEasingCurve, QObject, QPointF, QRect, QRectF,
                             QSize, Qt, QTimer, QUrl, QVariantAnimation, Signal)
 from PySide6.QtGui import (QBrush, QColor, QCursor, QDesktopServices, QFont, QFontMetrics, QIcon,
                            QLinearGradient, QPainter, QPainterPath, QPen, QPixmap,
                            QRadialGradient)
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QColorDialog, QComboBox, QDialog,
-                               QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget,
+                               QFrame, QGraphicsOpacityEffect, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget,
                                QListWidgetItem, QPlainTextEdit, QPushButton, QRadioButton, QScrollArea,
                                QSizePolicy, QSpinBox, QStyle, QStyleOptionButton, QTextBrowser,
                                QVBoxLayout, QWidget)
@@ -404,6 +404,144 @@ def _install_hover_wake_tree(root):
                 _install_hover_wake(w)
     except Exception:
         pass
+
+
+class _WindowMotion(QObject):
+    """窗口进出场动效：淡入 + 轻微下落到位，退场淡出 + 微微下沉。
+
+    只改「整体不透明度」和「位置」，**不改尺寸**——尺寸一变原生玻璃叠层跟不上，
+    会出现拖影/错位，所以缩放让给 IosToast 那种纯自绘窗口，这里不做。
+    进场结束后才挂玻璃、退场开始前先摘玻璃，避免叠层跟着动画抖。
+    """
+    ENTER_MS = 170
+    EXIT_MS = 130
+    SLIDE = 16
+
+    def __init__(self, win):
+        super().__init__(win)
+        self._w = win
+        self._home = None
+        self._cb = None
+        self._running = False
+        self._in = QVariantAnimation(self)
+        self._in.setDuration(self.ENTER_MS)
+        # OutQuint 收尾更缓，落位那一下不「顿」；OutCubic 尾段偏线性，看着不够顺
+        self._in.setEasingCurve(QEasingCurve.OutQuint)
+        self._in.setStartValue(0.0)
+        self._in.setEndValue(1.0)
+        self._in.valueChanged.connect(self._on_in)
+        self._out = QVariantAnimation(self)
+        self._out.setDuration(self.EXIT_MS)
+        # InCubic 前 1/3 时间几乎不动，看着还是「啪一下没了」；InOutQuad 两端都平滑
+        self._out.setEasingCurve(QEasingCurve.InOutQuad)
+        self._out.setStartValue(0.0)
+        self._out.setEndValue(1.0)
+        self._out.valueChanged.connect(self._on_out)
+        self._out.finished.connect(self._finish)
+        # 兜底：动画因为窗口被隐藏等原因没跑完时，也要把窗口真正关掉，不能卡住
+        self._guard = QTimer(self)
+        self._guard.setSingleShot(True)
+        self._guard.timeout.connect(self._finish)
+
+    def is_animating(self):
+        return bool(self._running)
+
+    def enter(self, x=None, y=None, on_done=None):
+        w = self._w
+        if x is None or y is None:
+            g = w.frameGeometry()
+            x, y = g.x(), g.y()
+        self._home = (int(x), int(y))
+        self._done_cb = on_done
+        self._running = True
+        try:
+            self._in.finished.connect(self._settled, Qt.UniqueConnection)
+        except Exception:
+            pass
+        try:
+            w.setWindowOpacity(0.0)
+            w.move(int(x), int(y) + self.SLIDE)
+        except Exception:
+            pass
+        self._in.start()
+
+    def _on_in(self, v):
+        try:
+            v = float(v)
+            self._w.setWindowOpacity(max(0.0, min(1.0, v)))
+            if self._home:
+                x, y = self._home
+                self._w.move(x, int(round(y + self.SLIDE * (1.0 - v))))
+        except Exception:
+            pass
+
+    def _settled(self):
+        self._running = False
+        try:
+            self._w.setWindowOpacity(1.0)
+            if self._home:
+                self._w.move(*self._home)
+        except Exception:
+            pass
+        cb = getattr(self, "_done_cb", None)
+        if cb:
+            try:
+                cb()
+            except Exception:
+                pass
+
+    def exit(self, cb):
+        self._cb = cb
+        self._running = True
+        self._in.stop()
+        self._guard.start(self.EXIT_MS + 220)
+        self._out.start()
+
+    def _on_out(self, v):
+        try:
+            v = float(v)
+            self._w.setWindowOpacity(max(0.0, 1.0 - v))
+            if self._home:
+                x, y = self._home
+                self._w.move(x, int(round(y + self.SLIDE * 0.6 * v)))
+        except Exception:
+            pass
+
+    def _finish(self):
+        self._running = False
+        self._guard.stop()
+        cb, self._cb = self._cb, None
+        if cb:
+            try:
+                cb()
+            except Exception:
+                pass
+
+    # ---- 只淡入淡出、不挪窗口：最小化/任务栏恢复用，玻璃层挂着也不会拖影 ----
+    def fade(self, frm, to, ms, cb=None):
+        self._fade_cb = cb
+        a = QVariantAnimation(self)
+        a.setDuration(int(ms))
+        a.setEasingCurve(QEasingCurve.OutQuint if to > frm else QEasingCurve.InOutQuad)
+        a.setStartValue(float(frm))
+        a.setEndValue(float(to))
+        a.valueChanged.connect(lambda v: self._w.setWindowOpacity(max(0.0, min(1.0, float(v)))))
+        a.finished.connect(self._fade_done)
+        self._fade = a
+        try:
+            self._w.setWindowOpacity(float(frm))
+        except Exception:
+            pass
+        a.start()
+
+    def _fade_done(self):
+        cb = getattr(self, "_fade_cb", None)
+        self._fade_cb = None
+        if cb:
+            try:
+                cb()
+            except Exception:
+                pass
 
 
 _IOS_TOASTS = []
@@ -1228,6 +1366,11 @@ class MainWindow(QWidget):
         self._anim.timeout.connect(self._anim_tick)
         self._anim.start(40)
 
+        self._motion = _WindowMotion(self)
+        self._motion_shown = False
+        self._exiting = False
+        self._close_ok = False
+
         QApplication.instance().installEventFilter(self)
 
     # ------------------------------------------------------------ 基础状态
@@ -1393,7 +1536,7 @@ class MainWindow(QWidget):
             b.setCursor(Qt.PointingHandCursor)
             b.setFocusPolicy(Qt.NoFocus)
         self.btn_close.setObjectName("winClose")
-        self.btn_min.clicked.connect(self.showMinimized)
+        self.btn_min.clicked.connect(self.minimize_animated)
         self.btn_max.clicked.connect(self.toggle_max)
         self.btn_close.clicked.connect(self.close)
         bl.addWidget(self.btn_min)
@@ -1625,6 +1768,9 @@ class MainWindow(QWidget):
                 return
             if QApplication.activeModalWidget() is not None:
                 return
+            # 进出场/最大化动画期间别再重绘整幅渐变背景：两件重活抢帧，动画就发卡
+            if self._motion.is_animating() or getattr(self, "_max_animating", False):
+                return
             self._anim_phase += 0.045
             self.update()
         except Exception:
@@ -1668,6 +1814,9 @@ class MainWindow(QWidget):
 
     def open_sponsor(self):
         self._exec_dialog(SponsorDialog(self))
+
+    def open_health(self):
+        self._exec_dialog(HealthDialog(self))
 
     def open_tutorial(self):
         self._exec_dialog(TutorialDialog(self))
@@ -1876,6 +2025,15 @@ class MainWindow(QWidget):
         if e.type() == QEvent.ActivationChange:
             _apply_topmost(self)
         elif e.type() == QEvent.WindowStateChange:
+            # 任务栏点回来 / Win+↓ 还原：以前是「啪」一下整窗蹦出来，这里补淡入
+            try:
+                old = e.oldState()
+                if (old & Qt.WindowMinimized) and not self.isMinimized() \
+                        and not getattr(self, "_minimizing", False):
+                    self.setWindowOpacity(0.0)
+                    self._motion.fade(0.0, 1.0, 170)
+            except Exception:
+                pass
             # ★ 系统方式最大化/还原（Win+↑、拖到屏幕顶、任务栏右键）不会走 toggle_max：
             #   这里同步按钮图标与圆角，否则最大化后还是圆角+按钮还是「▢」
             if not getattr(self, "_max_toggling", False):
@@ -1937,16 +2095,22 @@ class MainWindow(QWidget):
         super().showEvent(e)
         _install_hover_wake_tree(self)
         _apply_topmost(self)
+        if not self._motion_shown and not self.isMaximized():
+            self._motion_shown = True
+            self._motion.enter(on_done=self._ensure_glass)
+            return
+        self._motion_shown = True
         if not self._glass_attached:
             QTimer.singleShot(80, self._ensure_glass)
 
     def closeEvent(self, e):
-        if self.busy:
+        if self.busy and not self._close_ok:
             if not ask_confirm(self, "正在执行",
                                "任务还在执行中，现在退出会中断它。\n\n确定要退出吗？",
                                ok_text="退出"):
                 e.ignore()
                 return
+            self._close_ok = True       # 退场动画结束后会再走一次 closeEvent，别重复追问
             proc = getattr(self, "_cur_proc", None)
             if proc is not None:
                 try:
@@ -1969,21 +2133,109 @@ class MainWindow(QWidget):
                 self._glass.close()
         except Exception:
             pass
+        if not self._exiting and not self.isMaximized():
+            # 关软件也走淡出下沉，别一下消失。玻璃已摘、代理已恢复，动画期间不做别的收尾
+            self._exiting = True
+            self._anim.stop()
+            e.ignore()
+            self._motion.exit(self.close)
+            return
         e.accept()
         QApplication.instance().quit()
 
     # ------------------------------------------------------------ 窗口拖动缩放
+    MAX_MS = 210
+
+    def minimize_animated(self):
+        """最小化：先淡出再交给系统收进任务栏，别整窗瞬间消失。"""
+        if getattr(self, "_minimizing", False) or self.isMinimized():
+            return
+        self._minimizing = True
+        self._motion.fade(1.0, 0.0, 120, self._do_minimize)
+
+    def _do_minimize(self):
+        try:
+            self.showMinimized()
+        except Exception:
+            pass
+        self._minimizing = False
+        # 藏起来之后把不透明度还原，下次从任务栏回来才好从 0 淡入
+        QTimer.singleShot(0, lambda: self.setWindowOpacity(1.0))
+
     def toggle_max(self):
+        """最大化/还原（放大缩小）走过渡动画，不再一下跳过去。
+
+        动画期间每帧改窗口尺寸，原生玻璃叠层跟不上会拖影，所以先摘玻璃、落位后再挂回来。
+        """
+        if getattr(self, "_max_animating", False) or getattr(self, "_max_toggling", False):
+            return
+        to_max = not self.isMaximized()
+        scr = self.screen() or QApplication.primaryScreen()
+        if scr is None:
+            self._max_finish(to_max)
+            return
+        start = QRect(self.geometry())
+        if to_max:
+            self._normal_rect = QRect(start)
+            end = QRect(scr.availableGeometry())
+        else:
+            end = QRect(getattr(self, "_normal_rect", None) or start)
+            if end.width() < 200 or end.height() < 160:
+                end = QRect(start)
+            # ★ 最大化状态下 setGeometry 会被系统忽略，动画根本不动。
+            #   先退回普通状态、同一轮事件里立刻摆回全屏尺寸，视觉上不留跳变。
+            self._max_toggling = True
+            try:
+                self.showNormal()
+                self.setGeometry(start)
+            finally:
+                self._max_toggling = False
+        try:
+            if self._glass is not None:
+                self._glass.close()
+        except Exception:
+            pass
+        self._glass = None
+        self._glass_attached = False
+        self._flat_corners = False        # 变形过程中一律圆角，落位再决定
+        self._max_animating = True
+        self._max_to = to_max
+        a = QVariantAnimation(self)
+        a.setDuration(self.MAX_MS)
+        a.setEasingCurve(QEasingCurve.OutQuint)
+        a.setStartValue(0.0)
+        a.setEndValue(1.0)
+        a.valueChanged.connect(lambda v, s=start, e=end: self._max_step(s, e, v))
+        a.finished.connect(lambda: self._max_finish(self._max_to))
+        self._max_anim = a
+        a.start()
+
+    def _max_step(self, s, e, v):
+        try:
+            v = float(v)
+            self.setGeometry(QRect(
+                int(round(s.x() + (e.x() - s.x()) * v)),
+                int(round(s.y() + (e.y() - s.y()) * v)),
+                int(round(s.width() + (e.width() - s.width()) * v)),
+                int(round(s.height() + (e.height() - s.height()) * v))))
+        except Exception:
+            pass
+
+    def _max_finish(self, to_max):
+        self._max_animating = False
         self._max_toggling = True
         try:
-            if self.isMaximized():
-                self._flat_corners = False
-                self.btn_max.setText("▢")
-                self.showNormal()
-            else:
+            if to_max:
                 self._flat_corners = True
                 self.btn_max.setText("❐")
                 self.showMaximized()
+            else:
+                self._flat_corners = False
+                self.btn_max.setText("▢")
+                self.showNormal()
+                r = getattr(self, "_normal_rect", None)
+                if r is not None:
+                    self.setGeometry(r)
         finally:
             self._max_toggling = False
         self.update()
@@ -2494,7 +2746,10 @@ class MainWindow(QWidget):
             except Exception:
                 pass
             try:
-                if st.get("auto_run_on_boot"):
+                # ★ 源码运行绝不自愈开机/后台项：那会把用户安装版的自启命令改指到
+                #   python + 源码脚本（实测会），换台机器或删了仓库开机就跑不起来。
+                #   health_check 早就有这条守卫，这里以前漏了。
+                if st.get("auto_run_on_boot") and getattr(sys, "frozen", False):
                     if not core.has_bootrun_task():
                         ok, msg = core.set_bootrun_task(True)
                         self.bus.log.emit("🔧 检测到「开机后自动跑一遍」已开启但 Run 键缺失 → %s" % ("已自动补建" if ok else "补建失败"))
@@ -2508,7 +2763,7 @@ class MainWindow(QWidget):
             try:
                 # 定时跑自愈：任务被删按设置补建；旧静默任务缺 --src=sched 也重建一次
                 mode = str(st.get("schedule_mode") or "default").lower()
-                if mode != "off":
+                if mode != "off" and getattr(sys, "frozen", False):
                     xml = core.sched_query_xml()
                     args = (mode, st.get("schedule_start") or "08:00",
                             st.get("schedule_end") or "23:00",
@@ -2597,9 +2852,43 @@ class GlassDialog(QDialog):
         self._attach_timer = QTimer(self)
         self._attach_timer.setSingleShot(True)
         self._attach_timer.timeout.connect(self._attach_glass)
+        # 跟着鼠标走的光源 + 流动光团：以前只有主窗口有，弹窗一律是死背景
+        self._anim_phase = 0.0
+        self._pointer = None
+        self._flow = QTimer(self)
+        self._flow.timeout.connect(self._flow_tick)
+        self._motion = _WindowMotion(self)
+        self._closing = False
+        self._pending_result = 0
 
     def paintEvent(self, _e):
-        paint_backdrop(self, self._theme, dim_overlay=True)
+        paint_backdrop(self, self._theme, dim_overlay=True,
+                       phase=self._anim_phase, pointer=self._pointer)
+
+    def _flow_tick(self):
+        try:
+            if not self.isVisible() or self._closing:
+                return
+            self._anim_phase += 0.045
+            self.update()
+        except Exception:
+            pass
+
+    def eventFilter(self, obj, ev):
+        # 弹窗里的控件会吃掉鼠标事件，所以和主窗口一样挂在应用上取全局坐标
+        try:
+            if ev.type() == QEvent.MouseMove and self.isVisible() and not self._closing:
+                gp = ev.globalPosition().toPoint() if hasattr(ev, "globalPosition") else QCursor.pos()
+                lp = self.mapFromGlobal(gp)
+                if 0 <= lp.x() <= self.width() and 0 <= lp.y() <= self.height():
+                    self._pointer = (lp.x(), lp.y())
+                    self.update()
+                elif self._pointer is not None:
+                    self._pointer = None
+                    self.update()
+        except Exception:
+            pass
+        return super().eventFilter(obj, ev)
 
     def changeEvent(self, e):
         if e.type() == QEvent.ActivationChange:
@@ -2642,12 +2931,35 @@ class GlassDialog(QDialog):
         self._glass = None
 
     def done(self, result):
+        if self._closing:
+            self._cleanup_glass()
+            super().done(result)
+            return
+        # 退场动画：先摘掉玻璃叠层（否则它跟不上位移会拖影），淡出下沉完再真正关
+        self._closing = True
+        self._pending_result = int(result)
         self._cleanup_glass()
-        super().done(result)
+        self._flow.stop()
+        self._pointer = None
+        try:
+            QApplication.instance().removeEventFilter(self)
+        except Exception:
+            pass
+        self._motion.exit(lambda: self.done(self._pending_result))
 
     def closeEvent(self, e):
+        if not self._closing:
+            # 点系统关闭/Alt+F4 也走同一条退场动画，别硬切
+            e.ignore()
+            self.reject()
+            return
         self._cleanup_glass()
-        super().closeEvent(e)
+        self._flow.stop()
+        try:
+            QApplication.instance().removeEventFilter(self)
+        except Exception:
+            pass
+        e.accept()
 
     def showEvent(self, e):
         super().showEvent(e)
@@ -2671,7 +2983,20 @@ class GlassDialog(QDialog):
             except Exception:
                 pass
             self.move(x, y)
-        self._attach_timer.start(70)
+        # 进场：淡入 + 从下方 16px 滑到位，落定后才挂玻璃
+        self._closing = False
+        self._pointer = None
+        try:
+            QApplication.instance().installEventFilter(self)
+        except Exception:
+            pass
+        self._motion.enter(x, y, on_done=self._after_intro)
+
+    def _after_intro(self):
+        # 落定之后才挂玻璃、才开流动重绘，进场那 170ms 只做淡入+位移一件事
+        self._attach_glass()
+        if not self._closing:
+            self._flow.start(40)
 
 
 class GlassMessage(GlassDialog):
@@ -3099,6 +3424,19 @@ class SettingsDialog(GlassDialog):
         self.chk_splash = QCheckBox("启动时显示加载画面（关掉就直接进主界面）")
         self.chk_splash.setChecked(bool(st.get("splash_enabled", True)))
         b7.addWidget(self.chk_splash)
+        sprow = QHBoxLayout()
+        sprow.setSpacing(12)
+        sprow.addWidget(QLabel("加载画面停留"))
+        self.sp_splash_ms = QSpinBox()
+        self.sp_splash_ms.setRange(SPLASH_MS_MIN, SPLASH_MS_MAX)
+        self.sp_splash_ms.setSingleStep(100)
+        self.sp_splash_ms.setSuffix(" 毫秒")
+        self.sp_splash_ms.setValue(splash_ms_of(st))
+        sprow.addWidget(self.sp_splash_ms)
+        sprow.addStretch(1)
+        b7.addLayout(sprow)
+        b7.addWidget(hint("这是加载画面「至少」停留多久：主界面准备得快就等满这个时间再淡出，"
+                          "准备得慢就等它好了再淡出，不会为了凑时间拖着不进主界面。"))
         # 窗口置顶：默认不置顶；需要压住游戏加加等悬浮窗时才选强制置顶
         toprow = QHBoxLayout()
         toprow.setSpacing(12)
@@ -3133,6 +3471,38 @@ class SettingsDialog(GlassDialog):
         self.lab_update_status = QLabel(core.update_status_text())
         self.lab_update_status.setObjectName("mutedLabel")
         b8.addWidget(self.lab_update_status)
+
+        # 9) 修复和检查
+        b9 = card(right, "🩺 修复和检查", "开机 / 后台 / 完整性")
+        hrow = QHBoxLayout()
+        hrow.setSpacing(10)
+        hlab = QLabel("查开机自启项、定时后台任务，以及脚本 / 运行环境 / 物品库是否齐全")
+        hlab.setObjectName("mutedLabel")
+        hlab.setWordWrap(True)
+        hrow.addWidget(hlab, 1)
+        self.btn_health = _btn("打开体检", "smallBtn")
+        self.btn_health.setToolTip("检查开机自启、定时后台任务和程序文件是否齐全，发现问题可一键修复")
+        self.btn_health.clicked.connect(self._open_health)
+        hrow.addWidget(self.btn_health)
+        b9.addLayout(hrow)
+        b9.addWidget(hint("自启项被清理软件删了、计划任务丢了、脚本或运行环境缺文件，都能查出来并一键补回；"
+                          "只动注册表、计划任务和本程序自己的文件，不碰账号绑定和 Cookie"))
+
+        # 10) 卸载本程序（用户要的「删除这个应用」的入口）
+        b_un = card(right, "🗑 卸载本程序", "从这台电脑上移除")
+        urow = QHBoxLayout()
+        urow.setSpacing(10)
+        ulab = QLabel("关闭程序并打开卸载向导，桌面和开始菜单的图标一起清掉")
+        ulab.setObjectName("mutedLabel")
+        ulab.setWordWrap(True)
+        urow.addWidget(ulab, 1)
+        self.btn_uninstall = _btn("🗑 卸载", "dangerBtn")
+        self.btn_uninstall.clicked.connect(self._do_uninstall)
+        urow.addWidget(self.btn_uninstall)
+        b_un.addLayout(urow)
+        self.lab_uninstall_hint = hint("")
+        b_un.addWidget(self.lab_uninstall_hint)
+        self._refresh_uninstall_hint()
 
         left.addStretch(1)
         right.addStretch(1)
@@ -3196,6 +3566,91 @@ class SettingsDialog(GlassDialog):
         if self.result() == QDialog.Accepted:
             QTimer.singleShot(220, lambda: parent.check_update(manual=True))
 
+    def _open_health(self):
+        # 嵌套在设置窗上（与「提示测试」同做法），日志/开机开关刷新回主窗
+        HealthDialog(self, host=self._parent_win).exec()
+
+    def _uninstall_mode(self):
+        """installer=有卸载向导；portable=绿色版自删；source=源码运行不能删。"""
+        if not getattr(sys, "frozen", False):
+            return "source"
+        return "installer" if core.uninstaller_path() else "portable"
+
+    def _refresh_uninstall_hint(self):
+        mode = self._uninstall_mode()
+        self.btn_uninstall.setEnabled(mode != "source")
+        if mode == "installer":
+            self.btn_uninstall.setToolTip("打开卸载向导：%s" % core.uninstaller_path())
+            self.lab_uninstall_hint.setText(
+                "账号绑定、Cookie、设置和桌面存档都在 config 里，卸载不会删，重装后接着用；"
+                "想彻底清干净，卸载完再把安装目录里的 config 文件夹删掉")
+        elif mode == "portable":
+            self.btn_uninstall.setToolTip("绿色版自删：清开机项/计划任务/快捷方式，退出后删程序文件")
+            self.lab_uninstall_hint.setText(
+                "这是解压即用的绿色版，系统里没有安装记录，所以没有卸载向导。"
+                "点卸载会清掉开机自启、定时任务、桌面和开始菜单图标，退出后自动删掉程序文件；"
+                "config 里的账号和设置保留，想彻底清干净就再把 config 文件夹删掉")
+        else:
+            self.btn_uninstall.setToolTip("当前是源码运行，不能自删")
+            self.lab_uninstall_hint.setText(
+                "现在是源码运行（代码仓库），不能自删，删了代码就没了；"
+                "打包出来的安装版/绿色版才有卸载按钮可用")
+
+    def _do_uninstall(self):
+        mode = self._uninstall_mode()
+        if mode == "source":
+            self._refresh_uninstall_hint()
+            GlassMessage(self, "ℹ 源码运行不能卸载",
+                         "现在跑的是代码仓库，删不得。\n\n打包出来的安装版或绿色版才有卸载可用。").exec()
+            return
+        if mode == "installer":
+            txt = ("会先关闭本程序，再打开卸载向导。\n\n"
+                   "桌面和开始菜单的图标、程序文件、开机自启和定时任务都会清掉。\n"
+                   "账号绑定 / Cookie / 设置留在 config 里不删，重装后能接着用。\n\n"
+                   "确定要卸载吗？")
+        else:
+            txt = ("这是绿色版，没有卸载向导，由程序自己清理。\n\n"
+                   "会清掉：开机自启、定时后台任务、桌面和开始菜单图标、"
+                   "程序文件（exe / tools / runtime / assets / updates / logs）。\n"
+                   "会保留：config 里的账号绑定、Cookie、设置和桌面存档。\n\n"
+                   "程序会先退出，再由一个小脚本删文件，删完脚本自删。\n\n"
+                   "确定要卸载吗？")
+        if not ask_confirm(self, "卸载本程序", txt, ok_text="卸载"):
+            return
+        if mode == "installer":
+            p = core.uninstaller_path()
+            try:
+                os.startfile(p)  # noqa: S606 - 拉起 NSIS 卸载向导
+            except Exception as e:
+                GlassMessage(self, "⚠ 打不开卸载向导",
+                             "没能启动卸载程序：%r\n\n可以到「控制面板 → 程序和功能」里卸载。" % (e,)).exec()
+                return
+            note = "🗑 已打开卸载向导，程序即将退出"
+        else:
+            ok, msg = core.portable_uninstall()
+            if not ok:
+                GlassMessage(self, "⚠ 卸载没能启动", str(msg)).exec()
+                return
+            note = "🗑 " + str(msg)
+        try:
+            self._parent_win.append_log(note)
+        except Exception:
+            pass
+        QTimer.singleShot(120, self._quit_for_uninstall)
+
+    def _quit_for_uninstall(self):
+        try:
+            self.reject()
+        except Exception:
+            pass
+        w = self._parent_win
+        if w is not None:
+            try:
+                w._close_ok = True      # 别再弹「任务还在执行」的二次确认
+                w.close()
+            except Exception:
+                pass
+
     # ---------- 提示测试按钮 ----------
     def _tip_test_msg(self, text):
         try:
@@ -3257,6 +3712,7 @@ class SettingsDialog(GlassDialog):
         self.chk_cookie.setChecked(True)
         self.chk_notify.setChecked(False)
         self.chk_splash.setChecked(True)
+        self.sp_splash_ms.setValue(SPLASH_MS_DEFAULT)
         self.r_top_off.setChecked(True)
         self.chk_clean.setChecked(True)
         self.sp_keep.setValue(30)
@@ -3303,6 +3759,7 @@ class SettingsDialog(GlassDialog):
             "notify_when_done": bool(self.chk_notify.isChecked()),
             "run_steps": steps,
             "splash_enabled": bool(self.chk_splash.isChecked()),
+            "splash_ms": int(self.sp_splash_ms.value()),
             "log_clean_enabled": bool(self.chk_clean.isChecked()),
             "log_keep_days": int(self.sp_keep.value()),
             "log_clean_every_days": int(self.sp_every.value()),
@@ -3477,6 +3934,181 @@ class UpdateDialog(GlassDialog):
             self.lab_prog.setText("❌ 启动替换失败：%r" % (e,))
             return
         QTimer.singleShot(400, lambda: QApplication.instance().quit())
+
+
+# ====================================================================== 修复和检查
+class HealthDialog(GlassDialog):
+    """体检开机自启 / 定时后台任务 / 程序完整性，可一键修复。
+
+    检查要调 schtasks（可能几秒），一律放后台线程，结果用信号回 UI 线程渲染。
+    """
+    check_done = Signal(list)
+
+    ICON = {"ok": "✅", "warn": "⚠", "bad": "❌", "fixed": "🔧", "fail": "❌"}
+
+    def __init__(self, parent, host=None):
+        super().__init__(parent, "🩺  修复和检查", width=660)
+        self._busy = False
+        self._items = []
+        # 从设置窗打开时 parent 是设置窗，日志和开机开关刷新要回主窗
+        self._host = host or parent
+        self.check_done.connect(self._render)
+
+        card = self.card()
+        cv = QVBoxLayout(card)
+        cv.setContentsMargins(20, 16, 20, 18)
+        cv.setSpacing(8)
+        self.lab_sum = QLabel("⏳ 正在检查开机、后台和文件完整性…")
+        self.lab_sum.setStyleSheet("font-size: 15px; font-weight: 700;")
+        self.lab_sum.setWordWrap(True)
+        cv.addWidget(self.lab_sum)
+        tip = QLabel("查开机自启项、定时后台任务、以及脚本/运行环境/物品库是否齐全。"
+                     "修复只动注册表、计划任务和本程序自己的文件，不碰账号绑定和 Cookie。")
+        tip.setObjectName("mutedLabel")
+        tip.setWordWrap(True)
+        cv.addWidget(tip)
+
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setFrameShape(QFrame.NoFrame)
+        self.scroll.setMinimumHeight(320)
+        self.scroll.setStyleSheet(
+            "QScrollArea { background: transparent; border: none; }"
+            "QScrollArea > QWidget > QWidget { background: transparent; }")
+        host = QWidget()
+        host.setStyleSheet("background: transparent;")
+        self.rows = QVBoxLayout(host)
+        self.rows.setContentsMargins(0, 0, 0, 0)
+        self.rows.setSpacing(7)
+        self.rows.addStretch(1)
+        self.scroll.setWidget(host)
+        cv.addWidget(self.scroll)
+        self.body.addWidget(card)
+
+        self.footer.addStretch(1)
+        self.btn_recheck = _btn("重新检查", "ghostBtn")
+        self.btn_recheck.clicked.connect(lambda: self._run(False))
+        self.footer.addWidget(self.btn_recheck)
+        self.btn_fix = _btn("一键修复", "primaryBtn")
+        self.btn_fix.setEnabled(False)
+        self.btn_fix.clicked.connect(lambda: self._run(True))
+        self.footer.addWidget(self.btn_fix)
+        b_close = _btn("关闭", "softBtn")
+        b_close.clicked.connect(self.accept)
+        self.footer.addWidget(b_close)
+        QTimer.singleShot(80, lambda: self._run(False))
+
+    def _run(self, repair):
+        if self._busy:
+            return
+        self._busy = True
+        self.btn_recheck.setEnabled(False)
+        self.btn_fix.setEnabled(False)
+        self.lab_sum.setText("⏳ 正在修复…" if repair else "⏳ 正在检查…")
+
+        def work(flag=repair):
+            try:
+                items = core.health_check(repair=flag)
+            except Exception as e:
+                items = [{"group": "完整性", "name": "体检本身出错",
+                          "state": "fail", "detail": repr(e)}]
+            try:
+                self.check_done.emit(items)
+            except Exception:
+                pass
+        threading.Thread(target=work, daemon=True).start()
+
+    def _clear_rows(self):
+        while self.rows.count():
+            it = self.rows.takeAt(0)
+            w = it.widget()
+            if w is not None:
+                w.setParent(None)
+                w.deleteLater()
+
+    @staticmethod
+    def _manual_note(it):
+        """不能自动修的项，直接把原因写在那一行下面，别让用户对着亮着的按钮瞎点。"""
+        if it.get("state") not in ("warn", "bad") or it.get("fixable"):
+            return ""
+        if it.get("group") in ("开机", "后台") and not getattr(sys, "frozen", False):
+            return ("\n      ⛔ 不能自动修：现在是源码运行，动系统自启/计划任务会把安装版的命令"
+                    "指到源码上；装好的版本里才能一键修")
+        if it.get("group") == "运行环境":
+            return ("\n      ⛔ 本程序不自动处理：那是别的软件挂进来的，去它自己的设置里关一次就好。"
+                    "置顶硬压只会让你的窗口一直盖住别的程序，副作用更大，所以不做")
+        return "\n      ⛔ 不能自动修：按上面这条的说明手动处理"
+
+    def _render(self, items):
+        self._busy = False
+        self._items = list(items or [])
+        self._clear_rows()
+        group = None
+        for it in self._items:
+            if it.get("group") != group:
+                group = it.get("group")
+                cap = QLabel({"开机": "开机启动", "后台": "后台定时跑",
+                              "完整性": "程序完整性",
+                              "运行环境": "运行环境（第三方干扰）"}.get(group, group))
+                cap.setObjectName("sectionLabel")
+                self.rows.addWidget(cap)
+            row = QLabel("%s  %s\n      %s%s" % (
+                self.ICON.get(it.get("state"), "•"), it.get("name", ""), it.get("detail", ""),
+                self._manual_note(it)))
+            row.setWordWrap(True)
+            row.setTextInteractionFlags(Qt.TextSelectableByMouse)
+            color = {"ok": self._theme.get("muted"),
+                     "fixed": self._theme.get("accent"),
+                     "warn": "#e0a33e", "bad": "#e05a5a", "fail": "#e05a5a"}.get(it.get("state"))
+            row.setStyleSheet("font-size: 13px; line-height: 145%%; color: %s;" % color)
+            self.rows.addWidget(row)
+        self.rows.addStretch(1)
+
+        bad = [i for i in self._items if i.get("state") in ("warn", "bad")]
+        can = [i for i in bad if i.get("fixable")]
+        manual = [i for i in bad if not i.get("fixable")]
+        fixed = [i for i in self._items if i.get("state") == "fixed"]
+        fail = [i for i in self._items if i.get("state") == "fail"]
+        ok = [i for i in self._items if i.get("state") == "ok"]
+        if bad and can and manual:
+            self.lab_sum.setText("发现 %d 项要处理：%d 项可一键修复，%d 项得手动处理（共 %d 项）" % (
+                len(bad), len(can), len(manual), len(self._items)))
+        elif bad and can:
+            self.lab_sum.setText("发现 %d 项要处理（共 %d 项，%d 项正常）" % (
+                len(bad), len(self._items), len(ok)))
+        elif bad:
+            self.lab_sum.setText("发现 %d 项异常，但都不能自动修（共 %d 项）——每项下面写了原因" % (
+                len(bad), len(self._items)))
+        elif fail:
+            self.lab_sum.setText("修复了 %d 项，还有 %d 项没修好（共 %d 项）" % (
+                len(fixed), len(fail), len(self._items)))
+        elif fixed:
+            self.lab_sum.setText("🔧 已修复 %d 项，现在全部正常（共 %d 项）" % (
+                len(fixed), len(self._items)))
+        else:
+            self.lab_sum.setText("✅ 全部正常，共检查 %d 项" % len(self._items))
+        self.btn_recheck.setEnabled(True)
+        # ★ 只按「真有修复动作」的项计数：以前把不能修的也算进去，
+        #   按钮亮着但点下去只是重新检查一遍，看着就是「修复没用」
+        self.btn_fix.setEnabled(bool(can))
+        self.btn_fix.setText("一键修复（%d）" % len(can) if can else "一键修复")
+        self.btn_fix.setToolTip(
+            "修复这 %d 项：%s" % (len(can), "、".join(i.get("name", "") for i in can))
+            if can else "当前没有能自动修的项；异常项的原因写在每一项下面")
+
+        p = self._host
+        try:
+            if fixed or fail:
+                p.append_log("🩺 修复和检查：修复 %d 项，失败 %d 项" % (len(fixed), len(fail)))
+                for i in fixed + fail:
+                    p.append_log("  • %s：%s" % (i.get("name"), i.get("detail")))
+                p.refresh_boot_switches()
+            elif bad:
+                p.append_log("🩺 修复和检查：发现 %d 项异常（%d 项可一键修复，%d 项要手动处理）"
+                             % (len(bad), len(can), len(manual)))
+        except Exception:
+            pass
+        self.adjustSize()
 
 
 # ====================================================================== 主界面扩展功能弹窗
@@ -3789,6 +4421,64 @@ class ShopDialog(GlassDialog):
             self.status_label.setText(tip + " ｜ " + self.status_label.text())
 
     def render(self, data, cdate=None):
+        """刷新时先淡出旧卡片再换新的，别整片内容硬切。"""
+        if self.grid.count() > 0 and self.isVisible() and not self._closing:
+            self._pending = (data, cdate)
+            self._fade_content(1.0, 0.0, 90, self._swap_pending)
+            return
+        self._render_cards(data, cdate)
+
+    def _swap_pending(self):
+        p = getattr(self, "_pending", None)
+        self._pending = None
+        if p is None:
+            return
+        self._render_cards(p[0], p[1])
+        self._fade_content(0.0, 1.0, 150, self._drop_fade_effect)
+
+    def _drop_fade_effect(self):
+        # 淡完就摘掉效果：留着会让这块一直走离屏渲染，白白掉性能。
+        # 摘之前必须先停动画，否则回调还会去写已删除的 effect（shiboken RuntimeError）
+        a = getattr(self, "_fade_anim", None)
+        if a is not None:
+            try:
+                a.stop()
+                a.disconnect()
+            except Exception:
+                pass
+        try:
+            self.content.setGraphicsEffect(None)
+        except Exception:
+            pass
+
+    def _fade_content(self, frm, to, ms, cb):
+        old = getattr(self, "_fade_anim", None)
+        if old is not None:
+            try:
+                old.stop()
+                old.disconnect()
+            except Exception:
+                pass
+        eff = self.content.graphicsEffect()
+        if not isinstance(eff, QGraphicsOpacityEffect):
+            eff = QGraphicsOpacityEffect(self.content)
+            self.content.setGraphicsEffect(eff)
+        eff.setOpacity(float(frm))
+        a = QVariantAnimation(self)
+        a.setDuration(int(ms))
+        a.setEasingCurve(QEasingCurve.OutCubic)
+        a.setStartValue(float(frm))
+        a.setEndValue(float(to))
+
+        def _tick(v, e=eff):
+            if _qt_valid(e):
+                e.setOpacity(max(0.0, min(1.0, float(v))))
+        a.valueChanged.connect(_tick)
+        a.finished.connect(cb)
+        self._fade_anim = a
+        a.start()
+
+    def _render_cards(self, data, cdate=None):
         self._clear()
         if not isinstance(data, dict):
             data = {}
@@ -4386,13 +5076,13 @@ class RewardsDialog(GlassDialog):
                 continue
             st = item.get("state")
             if st == "got":
-                btext, bcol = t["ok"], "✅ 已领", t["ok"]
+                btext, bcol = "✅ 已领", t["ok"]
             elif st == "today":
-                btext, bcol = t["warn"], "👉 今天", t["warn"]
+                btext, bcol = "👉 今天", t["warn"]
             elif st == "can":
-                btext, bcol = t["warn"], "🎁 可领", t["warn"]
+                btext, bcol = "🎁 可领", t["warn"]
             else:
-                btext, bcol = t["muted"], "未领取", t["muted"]
+                btext, bcol = "未领取", t["muted"]
             card = QFrame()
             card.setObjectName("shopCard")
             card.setMinimumHeight(176)
@@ -5245,9 +5935,11 @@ class RenameDialog(GlassDialog):
 
 
 class DeleteDialog(GlassDialog):
-    def __init__(self, parent):
+    def __init__(self, parent, host=None):
         super().__init__(parent, "🗑  删除账号", width=500)
-        self.accounts = parent.accounts
+        # 从设置窗打开时 parent 是设置窗，账号列表/刷新/日志都要回主窗
+        self._host = host or parent
+        self.accounts = self._host.accounts
         card = self.card()
         cv = QVBoxLayout(card)
         cv.setContentsMargins(20, 16, 20, 18)
@@ -5295,7 +5987,7 @@ class DeleteDialog(GlassDialog):
             return
         acc = self.accounts[i]
         ok, msg = core.delete_account(acc["path"])
-        parent = self._parent_win
+        parent = self._host
         if ok:
             parent.load_accounts()
             parent.append_log("🗑 已删除账号：%s（备份 → %s）" % (acc["name"], msg))
@@ -5490,39 +6182,171 @@ def _activate_existing_window():
         return False
 
 
+SPLASH_MS_DEFAULT = 1600
+SPLASH_MS_MIN = 400
+SPLASH_MS_MAX = 5000
+SPLASH_FADE_MS = 240
+
+
+def splash_ms_of(st):
+    """加载画面「至少」停留多久（毫秒）。老配置没这个键就走默认，脏值夹回合法区间。"""
+    try:
+        v = int((st or {}).get("splash_ms", SPLASH_MS_DEFAULT))
+    except Exception:
+        v = SPLASH_MS_DEFAULT
+    return max(SPLASH_MS_MIN, min(SPLASH_MS_MAX, v))
+
+
+def _fade_out_splash(splash, win):
+    """加载画面淡出后再收掉，跟其它窗口一样别硬切。"""
+    try:
+        anim = QVariantAnimation(splash)
+        anim.setDuration(SPLASH_FADE_MS)
+        anim.setEasingCurve(QEasingCurve.InOutQuad)
+        anim.setStartValue(1.0)
+        anim.setEndValue(0.0)
+        anim.valueChanged.connect(lambda v: splash.setWindowOpacity(float(v)))
+
+        def _done():
+            try:
+                splash.finish(win)
+                splash.deleteLater()
+            except Exception:
+                pass
+
+        anim.finished.connect(_done)
+        splash._fade_anim = anim  # 保住引用，不然动画对象被回收就不动了
+        anim.start()
+    except Exception:
+        try:
+            splash.finish(win)
+            splash.deleteLater()
+        except Exception:
+            pass
+
+
+SPLASH_W, SPLASH_H = 420, 170
+
+
+def _splash_pixmap(pct, text):
+    """画一帧加载画面：玻璃感深色卡片 + logo + 名称 + 0→100 进度条与百分比。"""
+    pm = QPixmap(SPLASH_W, SPLASH_H)
+    pm.fill(Qt.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.Antialiasing, True)
+    path = QPainterPath()
+    path.addRoundedRect(QRectF(1, 1, SPLASH_W - 2, SPLASH_H - 2), 18, 18)
+    g = QLinearGradient(0, 0, 0, SPLASH_H)
+    g.setColorAt(0, QColor(38, 44, 66, 245))
+    g.setColorAt(1, QColor(22, 26, 42, 248))
+    p.fillPath(path, QBrush(g))
+    p.setPen(QPen(QColor(255, 255, 255, 50), 1))
+    p.setBrush(Qt.NoBrush)
+    p.drawPath(path)
+    ico = QPixmap(core.resource_path("app_icon_76.png"))
+    if ico.isNull():
+        ico = QPixmap(core.resource_path("app_icon_38.png"))
+    if not ico.isNull():
+        ico = ico.scaled(64, 64, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+        p.drawPixmap(28, 34, ico)
+    p.setPen(QColor("#ffffff"))
+    f = QFont("Microsoft YaHei UI", 15)
+    f.setBold(True)
+    p.setFont(f)
+    p.drawText(QRectF(110, 32, 290, 34), int(Qt.AlignVCenter | Qt.AlignLeft), "暗区突围无限小助手")
+    p.setFont(QFont("Microsoft YaHei UI", 10))
+    p.setPen(QColor(200, 210, 235, 200))
+    p.drawText(QRectF(110, 68, 230, 24), int(Qt.AlignVCenter | Qt.AlignLeft), str(text))
+    pct = max(0.0, min(100.0, float(pct)))
+    p.setPen(QColor("#ffffff"))
+    fb = QFont("Microsoft YaHei UI", 10)
+    fb.setBold(True)
+    p.setFont(fb)
+    p.drawText(QRectF(330, 68, 62, 24), int(Qt.AlignVCenter | Qt.AlignRight), "%d%%" % int(round(pct)))
+    # 进度槽 + 进度条
+    track = QRectF(28, 122, SPLASH_W - 56, 8)
+    tp = QPainterPath()
+    tp.addRoundedRect(track, 4, 4)
+    p.fillPath(tp, QBrush(QColor(255, 255, 255, 38)))
+    w = track.width() * pct / 100.0
+    if w > 0.5:
+        bp = QPainterPath()
+        bp.addRoundedRect(QRectF(track.x(), track.y(), max(8.0, w), track.height()), 4, 4)
+        bg = QLinearGradient(track.x(), 0, track.x() + track.width(), 0)
+        bg.setColorAt(0, QColor(120, 170, 255))
+        bg.setColorAt(1, QColor(180, 140, 255))
+        p.fillPath(bp, QBrush(bg))
+    p.end()
+    return pm
+
+
+class _SplashProgress(QObject):
+    """加载画面进度：真实里程碑打底，剩余「至少停留」时间里平滑推到 100 再淡出。
+
+    里程碑只升不降；收尾段用 ease-out，不会出现「卡在 99% 半天再啪一下」。
+    """
+    TICK_MS = 40
+
+    def __init__(self, sp, stay_ms):
+        super().__init__(sp)
+        self._sp = sp
+        self._win = None
+        self._pct = 0.0
+        self._floor = 0.0
+        self._text = "正在启动…"
+        self._stay = max(0, int(stay_ms))
+        self._t0 = time.perf_counter()
+        self._ramp_ms = 1.0
+        self._from = 0.0
+        self._end_start = self._t0
+        self._done = False
+        self._timer = QTimer(self)
+        self._timer.setInterval(self.TICK_MS)
+        self._timer.timeout.connect(self._tick)
+        self._render()
+
+    def stage(self, pct, text):
+        self._floor = max(self._floor, float(pct))
+        self._pct = max(self._pct, self._floor)
+        self._text = str(text)
+        self._render()
+
+    def run_to_end(self, win):
+        self._win = win
+        self._end_start = time.perf_counter()
+        left = self._stay - (self._end_start - self._t0) * 1000.0
+        self._ramp_ms = max(120.0, left)
+        self._from = self._pct
+        self._timer.start()
+
+    def _tick(self):
+        k = min(1.0, (time.perf_counter() - self._end_start) * 1000.0 / self._ramp_ms)
+        e = 1.0 - (1.0 - k) ** 3
+        self._pct = self._from + (100.0 - self._from) * e
+        if k >= 1.0:
+            self._timer.stop()
+            self._pct = 100.0
+            self._text = "准备就绪"
+            self._render()
+            if not self._done:
+                self._done = True
+                _fade_out_splash(self._sp, self._win)
+            return
+        self._render()
+
+    def _render(self):
+        try:
+            self._sp.setPixmap(_splash_pixmap(self._pct, self._text))
+            self._sp.repaint()
+        except Exception:
+            pass
+
+
 def _make_splash():
-    """启动加载画面（设置里「启动时显示加载画面」开关控制）：玻璃感深色卡片 + logo + 名称。"""
+    """启动加载画面（设置里「启动时显示加载画面」开关控制）。"""
     try:
         from PySide6.QtWidgets import QSplashScreen
-        pm = QPixmap(420, 150)
-        pm.fill(Qt.transparent)
-        p = QPainter(pm)
-        p.setRenderHint(QPainter.Antialiasing, True)
-        path = QPainterPath()
-        path.addRoundedRect(QRectF(1, 1, 418, 148), 18, 18)
-        g = QLinearGradient(0, 0, 0, 150)
-        g.setColorAt(0, QColor(38, 44, 66, 245))
-        g.setColorAt(1, QColor(22, 26, 42, 248))
-        p.fillPath(path, QBrush(g))
-        p.setPen(QPen(QColor(255, 255, 255, 50), 1))
-        p.setBrush(Qt.NoBrush)
-        p.drawPath(path)
-        ico = QPixmap(core.resource_path("app_icon_76.png"))
-        if ico.isNull():
-            ico = QPixmap(core.resource_path("app_icon_38.png"))
-        if not ico.isNull():
-            ico = ico.scaled(64, 64, Qt.KeepAspectRatio, Qt.SmoothTransformation)
-            p.drawPixmap(28, 43, ico)
-        p.setPen(QColor("#ffffff"))
-        f = QFont("Microsoft YaHei UI", 15)
-        f.setBold(True)
-        p.setFont(f)
-        p.drawText(QRectF(110, 40, 290, 34), int(Qt.AlignVCenter | Qt.AlignLeft), "暗区突围无限小助手")
-        p.setPen(QColor(200, 210, 235, 200))
-        p.setFont(QFont("Microsoft YaHei UI", 10))
-        p.drawText(QRectF(110, 76, 290, 26), int(Qt.AlignVCenter | Qt.AlignLeft), "Liquid Glass · 正在加载…")
-        p.end()
-        sp = QSplashScreen(pm)
+        sp = QSplashScreen(_splash_pixmap(0, "正在启动…"))
         sp.setWindowTitle("AQ Helper · 暗区突围无限小助手")
         sp.setWindowFlag(Qt.WindowStaysOnTopHint, True)
         return sp
@@ -5549,18 +6373,31 @@ def main(argv=None):
     app.setApplicationName("暗区突围无限小助手")
     app.setFont(QFont("Microsoft YaHei UI", 10))
     splash = None
+    prog = None
     if not preview and not sched and bool(core.load_settings().get("splash_enabled", True)):
         splash = _make_splash()
         if splash is not None:
             splash.show()
             app.processEvents()
+            prog = _SplashProgress(splash, splash_ms_of(core.load_settings()))
+            prog.stage(10, "读取配置…")
+            app.processEvents()
+    if prog is not None:
+        prog.stage(24, "准备界面…")
+        app.processEvents()
     win = MainWindow(preview=preview)
     if sched:
         win._sched_mode = True
+    if prog is not None:
+        prog.stage(72, "界面就绪…")
+        app.processEvents()
     win.show()
-    if splash is not None:
-        splash.finish(win)
-        splash.deleteLater()
+    if prog is not None:
+        # 以前是主窗一 show 就 finish，加载画面实际只可见 ~550ms，一闪而过。
+        # 现在补足「至少停留」，进度平滑推到 100% 再淡出；主窗准备得慢就不额外等。
+        prog.stage(88, "即将进入主界面…")
+        app.processEvents()
+        prog.run_to_end(win)
     win.start_startup_checks()
     if sched:
         QTimer.singleShot(900, win.run_sched)

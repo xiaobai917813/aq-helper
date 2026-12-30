@@ -4415,10 +4415,11 @@ class App:
                         render_data(data, None, key_pop=_refreshed_now)
                     win.after(0, render)
                 except Exception as e:
+                    _e = e  # except 块退出时 e 会被解绑，延迟回调必须用副本，否则 NameError
                     def err():
                         if not cached:
                             clear()
-                            ttk.Label(inner, text="出错：%r" % (e,), background=self.C_BG,
+                            ttk.Label(inner, text="出错：%r" % (_e,), background=self.C_BG,
                                       foreground=self.C_ERR, font=(aq_theme.FONT_FAMILY, 10)).pack(pady=30, anchor="w")
                             status.configure(text="加载失败")
                         else:
@@ -4711,7 +4712,8 @@ class App:
                     self.append("✅ 手动粘贴 Cookie 成功：%s" % os.path.basename(path))
                     self.root.after(0, self.load_accounts)
                 except Exception as e:
-                    self.root.after(0, lambda: hint.configure(text="❌ 验证异常：%r" % (e,), fg=self.C_ERR))
+                    _e = e  # 同上：after 是延迟执行，直接用 e 会 NameError
+                    self.root.after(0, lambda: hint.configure(text="❌ 验证异常：%r" % (_e,), fg=self.C_ERR))
 
             threading.Thread(target=_verify, daemon=True).start()
 
