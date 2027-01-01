@@ -11,7 +11,7 @@ Unicode true
 !define APP_UID "3494374512004011"
 !define APP_EXE "aq-helper.exe"
 !define SRC "E:\deepseek6\dist\aq-helper.exe"
-!define OUT "E:\deepseek6\dist_installer\aq-helper-setup-qt.exe"
+!define OUT "E:\deepseek6\dist_installer\aq-helper-setup-qt-v${APP_VERSION}.exe"
 !define UNREG_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\AqHelperQt"
 
 Name "${APP_NAME}"

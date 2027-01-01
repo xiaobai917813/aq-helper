@@ -29,6 +29,12 @@ if errorlevel 1 (
   exit /b 1
 )
 
+rem 产物文件名一律带版本号，免得下载下来分不清是几点几
+".venv_qt\Scripts\python.exe" -c "import json;open(r'%TEMP%\aq_ver.txt','w').write(json.load(open('version.json',encoding='utf-8'))['version'])"
+set /p APPVER=<"%TEMP%\aq_ver.txt"
+copy /y "dist\aq-helper.exe" "dist\aq-helper-v%APPVER%.exe" >nul
+echo [OK] dist\aq-helper-v%APPVER%.exe
+
 set "MAKENSIS=makensis"
 where makensis >nul 2>nul
 if errorlevel 1 (
@@ -47,5 +53,5 @@ if errorlevel 1 (
   echo [ERR] NSIS failed.
   exit /b 1
 )
-echo [OK] dist_installer\aq-helper-setup-qt.exe
+echo [OK] dist_installer\aq-helper-setup-qt-v%APPVER%.exe
 endlocal
