@@ -743,15 +743,89 @@ def _entry_script():
     return os.path.join(BASE_DIR, "app_qt", "main.py")
 
 
+def pe_subsystem(path):
+    """读 PE 可选头的 Subsystem：2=GUI（不弹控制台），3=控制台（会弹黑窗）。
+
+    改名不改子系统：把 python.exe 复制成 aq-helper.exe 仍然是控制台程序，
+    Windows 直接拉起它（Run 键 / 协议 / 计划任务）就会多一个黑窗。
+    """
+    try:
+        import struct
+        with open(path, "rb") as f:
+            f.seek(0x3C)
+            pe = struct.unpack("<I", f.read(4))[0]
+            f.seek(pe + 4 + 20 + 68)      # PE 签名 + 文件头 + 可选头里 Subsystem 的偏移
+            return struct.unpack("<H", f.read(2))[0]
+    except Exception:
+        return None
+
+
+def _gui_launcher():
+    """拉起「本程序窗口」用的可执行文件，必须是不带控制台的那种。
+
+    打包版 sys.executable 就是 console=False 的 GUI exe；
+    源码运行要用 pythonw.exe，不能用 python.exe，否则开机跑和点通知都会弹黑窗。
+
+    ★ 不能只看 sys.executable 同目录：随包 runtime 里只有改名后的
+      aq-helper.exe（控制台），同目录没有 pythonw，只看同目录会退回控制台版，
+      于是 Run 键/通知协议被写成控制台解释器，且一键修复因「新旧相同」修不动。
+      所以按优先级多找几处，并且优先用解释器自己目录里的 GUI 版。
+    """
+    exe = sys.executable
+    if getattr(sys, "frozen", False):
+        return exe
+    here = os.path.dirname(exe)
+    parent = os.path.dirname(here)
+    cands = [
+        os.path.join(here, "aq-helperw.exe"),      # 随包 runtime 自带的 GUI 启动器
+        os.path.join(here, "pythonw.exe"),
+        os.path.join(parent, "Scripts", "pythonw.exe"),   # .venv_qt/runtime → .venv_qt/Scripts
+        os.path.join(parent, "pythonw.exe"),
+        os.path.join(sys.prefix, "Scripts", "pythonw.exe"),
+        os.path.join(sys.prefix, "pythonw.exe"),
+        os.path.join(sys.base_prefix, "Scripts", "pythonw.exe"),
+        os.path.join(sys.base_prefix, "pythonw.exe"),
+    ]
+    seen = set()
+    for c in cands:
+        k = os.path.normcase(os.path.abspath(c))
+        if k in seen:
+            continue
+        seen.add(k)
+        if os.path.isfile(c) and pe_subsystem(c) == 2:
+            return c
+    if pe_subsystem(exe) == 2:
+        return exe
+    # 兜底：实在找不到 GUI 解释器，就退回原样（至少还能启动）
+    return exe
+
+
 def launch_cmd(flag=""):
     """返回 (exe, args)：Run 键/计划任务/命令行启动本 Qt 版程序的命令。"""
     if getattr(sys, "frozen", False):
         exe = sys.executable
         args = flag
     else:
-        exe = PY or "python"
+        exe = _gui_launcher()
         args = '"%s"%s' % (_entry_script(), (" " + flag) if flag else "")
     return exe, args
+
+
+def swap_console_launcher(cmd):
+    """把命令里的控制台解释器换成 GUI 解释器，参数原样不动。
+
+    只换解释器、不改指向的脚本，所以不会把安装版的自启改指到源码上。
+    返回 (新命令, 是否改过)。
+    """
+    exe = _cmd_exe_path(cmd)
+    if not exe or pe_subsystem(exe) != 3:
+        return cmd, False
+    gui = _gui_launcher()
+    if gui == exe or pe_subsystem(gui) != 2:
+        return cmd, False
+    head = '"%s"' % exe
+    rest = cmd[cmd.index(head) + len(head):] if head in cmd else cmd[len(exe):]
+    return ('"%s"%s' % (gui, rest)), True
 
 
 def _reg_get(name):
@@ -1567,6 +1641,31 @@ def ensure_toast_identity():
 TOAST_PROTOCOL = "aqhelper"
 
 
+def _proto_subkey():
+    return "Software\\Classes\\" + TOAST_PROTOCOL + "\\shell\\open\\command"
+
+
+def protocol_cmd():
+    """读通知点击协议的当前命令（判断它会不会弹黑窗）。"""
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _proto_subkey(), 0, winreg.KEY_READ) as k:
+            return str(winreg.QueryValueEx(k, "")[0] or "")
+    except Exception:
+        return ""
+
+
+def write_protocol_cmd(cmd):
+    try:
+        import winreg
+        with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, _proto_subkey(),
+                                0, winreg.KEY_SET_VALUE) as k:
+            winreg.SetValueEx(k, "", 0, winreg.REG_SZ, cmd)
+        return True
+    except Exception:
+        return False
+
+
 def ensure_toast_protocol():
     """注册自定义 URL 协议 aqhelper://，让「通知中心里点这条通知」能拉起本程序。
 
@@ -1955,6 +2054,115 @@ def set_system_proxy(on=True, server="127.0.0.1:8080"):
         return True, ("已开启系统代理 %s" % server) if on else "已关闭系统代理"
     except Exception as e:
         return False, "改代理失败 %r" % (e,)
+
+
+CAPTURE_REQUIRED = ("openid", "access_token", "acctype")
+
+
+def capture_path():
+    return os.path.join(TOOLS, "capture.jsonl")
+
+
+def _cookie_from_record(r, since, wrap):
+    """从一条抓包记录里取出合格 Cookie；不合格返回 None。
+
+    ★ 与 tools\\aq_capture_cookie.py 保持同一套判定：host 含 ams.game.qq.com
+      （comm.ams.game.qq.com 也算）、Cookie 逗号转分号、三个必需字段齐全。
+    """
+    host = r.get("host") or ""
+    if "ams.game.qq.com" not in host:
+        return None
+    t = r.get("t") or ""
+    if since and t and not wrap and t < since:
+        return None
+    raw = None
+    for k, v in (r.get("req_headers") or {}).items():
+        if k.lower() == "cookie":
+            raw = v
+            break
+    if not raw:
+        return None
+    cookie = raw.replace(", ", "; ").replace(",", ";")
+    parts = {p.split("=", 1)[0].strip() for p in cookie.split(";") if "=" in p}
+    if not all(k in parts for k in CAPTURE_REQUIRED):
+        return None
+    return t, cookie, host
+
+
+def wait_for_capture_cookie(since="", timeout=180, interval=2.0,
+                            on_tick=None, should_stop=None):
+    """开着代理持续等，一出现合格 Cookie 立刻返回 (best, stat)。
+
+    ★ 为什么不再盲等固定秒数：实测 AMS 请求是「操作驱动」而非稳定心跳，
+      相邻请求最大空档实测 167 秒，盲等 30/45 秒后只提取一次极易错过。
+    ★ 增量读取（记住上次偏移），避免每轮重读整个 5MB 文件；
+      文件被轮转变小则从头重扫。
+    stat 供上层给「傻瓜引导」：new=本次新增记录数，ams=AMS 条数，
+    wechat=小程序流量条数，last_t=最后一条时刻。
+    """
+    path = capture_path()
+    t0 = time.time()
+    pos = 0
+    best = None
+    stat = {"new": 0, "ams": 0, "wechat": 0, "last_t": ""}
+    # ★ 跨零点判定：只有「等待过程中时钟真的回绕」才放宽时间过滤。
+    #   不能用 since > now 判断——同一天里 since 设在未来也满足该式，会误放行旧记录。
+    start_clock = time.strftime("%H:%M:%S")
+    prev_wrap = False
+    while True:
+        wrap = time.strftime("%H:%M:%S") < start_clock
+        if wrap and not prev_wrap:
+            # 刚跨过零点：之前按旧 since 跳过的字节要重扫一遍，计数也归零重算
+            pos = 0
+            stat = {"new": 0, "ams": 0, "wechat": 0, "last_t": ""}
+        prev_wrap = wrap
+        try:
+            if os.path.exists(path):
+                size = os.path.getsize(path)
+                if size < pos:          # 被轮转/清空
+                    pos = 0
+                if size > pos:
+                    with open(path, "r", encoding="utf-8", errors="replace") as f:
+                        f.seek(pos)
+                        chunk = f.read()
+                        pos = f.tell()
+                    for line in chunk.splitlines():
+                        line = line.strip()
+                        if not line:
+                            continue
+                        try:
+                            r = json.loads(line)
+                        except Exception:
+                            continue
+                        t = r.get("t") or ""
+                        if since and t and not wrap and t < since:
+                            continue
+                        stat["new"] += 1
+                        if t:
+                            stat["last_t"] = t
+                        host = r.get("host") or ""
+                        if "servicewechat" in host:
+                            stat["wechat"] += 1
+                        if "ams.game.qq.com" in host:
+                            stat["ams"] += 1
+                        got = _cookie_from_record(r, since, wrap)
+                        if got and (best is None or got[0] >= best[0]):
+                            best = got
+        except Exception:
+            pass
+        elapsed = time.time() - t0
+        if best is not None:
+            return best, stat
+        if should_stop is not None and should_stop():
+            return None, stat
+        if elapsed >= timeout:
+            return None, stat
+        if on_tick is not None:
+            try:
+                on_tick(elapsed, stat)
+            except Exception:
+                pass
+        time.sleep(max(0.2, float(interval)))
 
 
 def kill_conns():
@@ -2384,6 +2592,39 @@ def health_check(repair=False):
     u = str(st.get("update_url") or "").strip()
     add("完整性", "自动更新地址", "ok",
         ("自定义：" + u) if u else "留空 → 自动使用官方默认地址")
+
+    # ---------------- 启动命令会不会弹黑窗
+    # Run 键 / 通知协议里的解释器如果是控制台子系统（python.exe，或改名成
+    # aq-helper.exe 的控制台 python），Windows 直接拉起时会多一个黑窗。
+    try:
+        targets = []
+        for val, label in ((BOOTRUN_VALUE, "开机跑"), (GUI_VALUE, "开机开窗口")):
+            c = _reg_get_value(val)
+            if c:
+                targets.append(("run", val, label, c))
+        pc = protocol_cmd()
+        if pc:
+            targets.append(("proto", "", "点通知拉起", pc))
+        bad = [t for t in targets if pe_subsystem(_cmd_exe_path(t[3])) == 3]
+        if bad:
+            def _fix_console(items=tuple(bad)):
+                done = 0
+                for kind, name, _label, c in items:
+                    new, ch = swap_console_launcher(c)
+                    if not ch:
+                        continue
+                    ok = _reg_set(name, True, new) if kind == "run" else write_protocol_cmd(new)
+                    if ok:
+                        done += 1
+                return done == len(items), "换掉 %d/%d 条里的控制台解释器" % (done, len(items))
+            add("完整性", "启动不弹黑窗", "bad",
+                "%s 用的是带控制台的解释器，启动时会多弹一个黑窗：%s"
+                % ("、".join(t[2] for t in bad), _cmd_exe_path(bad[0][3])),
+                _fix_console)
+        elif targets:
+            add("完整性", "启动不弹黑窗", "ok", "开机跑和点通知都用无控制台方式启动")
+    except Exception:
+        pass
 
     # ---------------- 运行环境：第三方悬浮层 / 注入
     # 只报告，不给修复动作：那是别人的软件，我们既没权限也不该去动。

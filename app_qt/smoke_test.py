@@ -3,6 +3,7 @@
 
 运行：.venv_qt\\Scripts\\python.exe app_qt\\smoke_test.py
 """
+import inspect
 import json
 import os
 import shutil
@@ -810,6 +811,113 @@ check("一键修复不会把它变成 fixed/fail",
 from app_qt.main import HealthDialog  # noqa: E402
 _note = HealthDialog._manual_note({"group": "运行环境", "state": "warn", "fixable": False})
 check("不能自动修的原因写清了且不推荐置顶", "别的软件" in _note and "置顶" in _note)
+
+# ---------------- 启动不能弹黑窗（Run 键 / 通知协议）
+print("-" * 52)
+_pyexe = sys.executable
+_pyw = os.path.join(os.path.dirname(_pyexe), "pythonw.exe")
+check("PE 子系统读得出来（控制台解释器=3）", core.pe_subsystem(_pyexe) == 3,
+      "python.exe=%s" % core.pe_subsystem(_pyexe))
+if os.path.isfile(_pyw):
+    check("pythonw.exe 是 GUI 子系统=2", core.pe_subsystem(_pyw) == 2)
+_exe, _args = core.launch_cmd("--bootrun")
+check("启动命令用的解释器不带控制台", core.pe_subsystem(_exe) == 2, _exe)
+check("启动命令仍指向本程序入口", "main.py" in _args or getattr(sys, "frozen", False))
+_c_cmd = '"%s" "E:\\x\\app_qt\\main.py" --from-toast' % _pyexe
+_new, _ch = core.swap_console_launcher(_c_cmd)
+check("控制台命令会被换成 GUI 解释器", _ch and core.pe_subsystem(core._cmd_exe_path(_new)) == 2)
+check("换解释器时参数一个字不动", _new.endswith('"E:\\x\\app_qt\\main.py" --from-toast'), _new)
+_g_cmd = '"%s" "E:\\x\\app_qt\\main.py" --bootrun' % _pyw
+check("已经是 GUI 的命令不重复改", core.swap_console_launcher(_g_cmd)[1] is False)
+check("空命令不炸", core.swap_console_launcher("") == ("", False))
+check("体检里有「启动不弹黑窗」这一项",
+      any(i["name"] == "启动不弹黑窗" for i in core.health_check()))
+
+# ---------------- 登录抓包：持续等待 + 自动命中（不再盲等固定秒数） ----------------
+check("有抓包等待器", callable(getattr(core, "wait_for_capture_cookie", None)))
+check("必需 Cookie 字段与提取脚本一致",
+      core.CAPTURE_REQUIRED == ("openid", "access_token", "acctype"))
+_cap_tmp = os.path.join(tempfile.mkdtemp(prefix="aqsmoke_"), "capture.jsonl")
+_orig_cap = core.capture_path
+core.capture_path = lambda: _cap_tmp
+try:
+    _good = {"t": time.strftime("%H:%M:%S"), "host": "comm.ams.game.qq.com",
+             "req_headers": {"Cookie": "openid=A1, access_token=T1, acctype=qc"}}
+    _bad_missing = {"t": time.strftime("%H:%M:%S"), "host": "comm.ams.game.qq.com",
+                    "req_headers": {"Cookie": "openid=A1, acctype=qc"}}
+    _bad_host = {"t": time.strftime("%H:%M:%S"), "host": "sh.servicewechat.com",
+                 "req_headers": {"Cookie": "openid=A1, access_token=T1, acctype=qc"}}
+    _since = time.strftime("%H:%M:%S")
+
+    def _cap_write(rec):
+        with open(_cap_tmp, "w", encoding="utf-8") as f:
+            f.write(json.dumps(rec) + "\n")
+
+    _cap_write(_good)
+    _b, _s = core.wait_for_capture_cookie(since=_since, timeout=2, interval=0.2)
+    check("合格记录立刻命中", _b is not None)
+    check("逗号 Cookie 转成分号", _b is not None and "," not in _b[1])
+    check("comm.ams 子域被认作 AMS", _s["ams"] == 1, str(_s))
+    _cap_write(_bad_missing)
+    check("缺 access_token 不命中",
+          core.wait_for_capture_cookie(since=_since, timeout=1, interval=0.2)[0] is None)
+    _cap_write(_bad_host)
+    check("非 AMS 域名不命中",
+          core.wait_for_capture_cookie(since=_since, timeout=1, interval=0.2)[0] is None)
+    check("未来 since 不误判为跨零点",
+          core.wait_for_capture_cookie(since="23:59:59", timeout=1, interval=0.2)[0] is None
+          or time.strftime("%H:%M:%S") > "23:59:59")
+    _ticks = []
+    open(_cap_tmp, "w", encoding="utf-8").close()
+    core.wait_for_capture_cookie(since=_since, timeout=1, interval=0.2,
+                                 on_tick=lambda e, s: _ticks.append(s))
+    check("等待期间有进度回调", len(_ticks) >= 2, str(len(_ticks)))
+    _t0 = time.time()
+    core.wait_for_capture_cookie(since=_since, timeout=30, interval=0.2,
+                                 should_stop=lambda: time.time() - _t0 > 1)
+    check("关窗信号能中断等待", time.time() - _t0 < 4)
+finally:
+    core.capture_path = _orig_cap
+_src_login = inspect.getsource(MainWindow._login_capture_worker)
+check("登录流程已改用持续等待", "wait_for_capture_cookie" in _src_login)
+check("登录流程不再盲等固定秒数",
+      "time.sleep(30)" not in _src_login and "time.sleep(45)" not in _src_login)
+check("登录流程给了傻瓜引导", "你只需要做一件事" in _src_login)
+check("引导里给了「迪克纹身商店」这个具体入口", "迪克纹身商店" in _src_login)
+
+# ★ 用随包 runtime（控制台版 aq-helper.exe）启动时，也必须能找到 GUI 启动器：
+#   只看 sys.executable 同目录会退回控制台版，导致 Run/协议被写成黑窗解释器，
+#   且一键修复因「新旧相同」而修不动。
+_rt = os.path.join(ROOT, ".venv_qt", "runtime")
+_rt_con = os.path.join(_rt, "aq-helper.exe")
+_rt_gui = os.path.join(_rt, "aq-helperw.exe")
+check("runtime 双启动器齐备", os.path.isfile(_rt_con) and os.path.isfile(_rt_gui),
+      "控制台=%s GUI=%s" % (os.path.isfile(_rt_con), os.path.isfile(_rt_gui)))
+if os.path.isfile(_rt_con) and os.path.isfile(_rt_gui):
+    _save_exe = sys.executable
+    try:
+        sys.executable = _rt_con
+        _g = core._gui_launcher()
+        check("runtime 控制台版启动时仍挑到 GUI 启动器", core.pe_subsystem(_g) == 2, _g)
+        check("挑的是 runtime 自带的 GUI 版",
+              os.path.normcase(_g) == os.path.normcase(_rt_gui), _g)
+        _c = '"%s" "E:\\x\\app_qt\\main.py" --from-toast' % _rt_con
+        _n, _ch = core.swap_console_launcher(_c)
+        check("这种情况下控制台命令能被换掉", _ch is True)
+        check("换完参数一个字不动", _n.endswith('"E:\\x\\app_qt\\main.py" --from-toast'), _n)
+    finally:
+        sys.executable = _save_exe
+_mk = inspect.getsource(__import__("app_qt.make_dist_runtime", fromlist=["x"]))
+check("随包运行时会带 GUI 启动器", "aq-helperw.exe" in _mk and "pythonw.exe" in _mk)
+_mk2 = inspect.getsource(__import__("app_qt.make_runtime", fromlist=["x"]))
+check("本机运行时会带 GUI 启动器", "aq-helperw.exe" in _mk2)
+_bat = open(os.path.join(ROOT, "run_qt.bat"), encoding="utf-8", errors="replace").read()
+_gui_launch = _bat.find('start "" ".venv_qt\\runtime\\aq-helperw.exe"')
+_con_launch = _bat.find('".venv_qt\\runtime\\aq-helper.exe" -m app_qt.main')
+check("启动脚本优先用 GUI 启动器", 0 <= _gui_launch < _con_launch,
+      "GUI 行=%d 控制台行=%d" % (_gui_launch, _con_launch))
+check("缺 GUI 启动器时会补建 runtime",
+      'if not exist ".venv_qt\\runtime\\aq-helperw.exe"' in _bat)
 
 print("=" * 52)
 if fails:

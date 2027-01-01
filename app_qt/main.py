@@ -1856,6 +1856,7 @@ class MainWindow(QWidget):
         prev_proxy = self._capture_prev_proxy
         try:
             cap_since = time.strftime("%H:%M:%S")
+            t_cap0 = time.time()
             self.bus.log.emit("      （只接受 %s 之后的新请求）" % cap_since)
             pok, pmsg = core.set_system_proxy(True)
             self.bus.log.emit("      🌐 " + pmsg)
@@ -1869,36 +1870,73 @@ class MainWindow(QWidget):
             running, why = core.detect_mini_program()
             if running:
                 self.bus.log.emit("      ✅ " + why)
-                self.bus.log.emit("      ⚠ 小程序已在运行（热启动可能抓不到 AMS 请求）")
-                self.bus.log.emit("      → 建议先完全关闭小程序，再重新打开；也可以直接在小程序里点「商店」试试")
-                self.bus.log.emit("      → 抓包等你 30 秒...")
-                time.sleep(30)
             else:
                 self.bus.log.emit("      ⚠ " + why)
-                self.bus.log.emit("      ★ 请现在打开微信/QQ 里的「暗区突围无限小助手」并登录")
-                self.bus.log.emit("      ★ 打开后点一下底部「商店」，让它发请求")
-                self.bus.log.emit("      ★ 程序等你 45 秒（冷启动才会走系统代理）...")
-                time.sleep(45)
+            self.bus.log.emit("      ★ 你只需要做一件事：把微信/QQ 里的「暗区突围无限小助手」打开")
+            self.bus.log.emit("      ★ 打开后放着就行，程序会一直等，抓到就自动往下走（最多 3 分钟）")
+            self.bus.log.emit("[2/3] 抓包中（不用掐时间，抓到会自动继续）...")
+
+            fired = set()
+
+            def _tip(key, msg):
+                if key not in fired:
+                    fired.add(key)
+                    self.bus.log.emit(msg)
+
+            def _tick(elapsed, stat):
+                # ★ 分级傻瓜引导：按「实际抓到了什么」说话，而不是让用户猜要点哪里
+                if elapsed >= 20 and stat["new"] == 0:
+                    _tip("none", "      → 还没看到任何流量：请确认小程序真的打开了"
+                                 "（微信里搜「暗区突围无限小助手」）")
+                elif elapsed >= 20 and stat["ams"] == 0 and stat["wechat"] > 0:
+                    _tip("idle", "      → 小程序在跑，但还没发业务请求：在里面点一下底部任意标签"
+                                 "（比如「商店」）就会发，或者点一下「迪克纹身商店」")
+                if elapsed >= 90 and stat["ams"] == 0:
+                    _tip("cold", "      → 还是没抓到：请把小程序完全关掉，再重新打开一次"
+                                 "（冷启动最容易抓到）")
+                if elapsed >= 150:
+                    _tip("last", "      → 最后 30 秒，仍会自动检测…")
+                k = int(elapsed // 30)
+                if k >= 1:
+                    _tip("p%d" % k, "      …已等 %d 秒，本次抓到 %d 条（其中业务请求 %d 条）"
+                         % (int(elapsed), stat["new"], stat["ams"]))
+
+            best, stat = core.wait_for_capture_cookie(
+                since=cap_since, timeout=180, interval=2.0,
+                on_tick=_tick, should_stop=lambda: not self._capturing)
+            if best is None:
+                self.bus.log.emit("")
+                if stat["ams"] > 0:
+                    self.bus.log.emit("❌ 抓包失败：抓到 %d 条业务请求，但里面没有完整的登录凭证"
+                                      % stat["ams"])
+                    self.bus.log.emit("   → 请在小程序里确认已经登录并绑定了角色，再重试")
+                elif stat["wechat"] > 0:
+                    self.bus.log.emit("❌ 抓包失败：小程序有流量，但 3 分钟内没发过业务请求")
+                    self.bus.log.emit("   → 请把小程序完全关掉重新打开，并在里面点一下底部「商店」")
+                else:
+                    self.bus.log.emit("❌ 抓包失败：3 分钟内没有任何小程序流量")
+                    self.bus.log.emit("   → 请确认微信/QQ 已登录，且小程序能正常打开")
+                return
+            self.bus.log.emit("      ✅ 第 %.0f 秒抓到登录凭证（本次共 %d 条业务请求）"
+                              % (time.time() - t_cap0, stat["ams"]))
             tmp_name = "_tmp_%d" % int(time.time())
-            ps_cap = os.path.join(core.TOOLS, "aq-refresh-cookie.ps1")
-            self.bus.log.emit("[2/3] 抓包中（约 30~60 秒）...")
             try:
                 r = subprocess.run(
-                    [core._ps_exe(), "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ps_cap,
-                     "-Account", tmp_name, "-Since", cap_since],
+                    [core.PY, os.path.join(core.TOOLS, "aq_capture_cookie.py"),
+                     core.capture_path(), "--account", tmp_name, "--since", cap_since],
                     cwd=core.TOOLS, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                    timeout=300, creationflags=core.NO_WINDOW)
+                    timeout=120, creationflags=core.NO_WINDOW, env=core.tool_env())
                 out = (r.stdout or b"").decode("utf-8", "replace")
                 for line in out.strip().splitlines()[-6:]:
                     self.bus.log.emit("      " + line.strip())
             except subprocess.TimeoutExpired:
-                self.bus.log.emit("❌ 超时：小程序或抓包没在 5 分钟内完成")
+                self.bus.log.emit("❌ 超时：提取 Cookie 没在 2 分钟内完成")
                 return
             tmp_file = os.path.join(core.CONFIG_DIR, "aq_cookie_%s.json" % tmp_name)
             if not os.path.exists(tmp_file):
                 self.bus.log.emit("")
-                self.bus.log.emit("❌ 抓包失败：从 %s 之后没抓到新请求" % cap_since)
-                self.bus.log.emit("   → 请打开小程序并登录，然后点一下底部「商店」触发请求，再回来点「登录账号」重试")
+                self.bus.log.emit("❌ 抓包失败：凭证写入临时配置失败")
+                self.bus.log.emit("   → 请重试一次；若仍失败，可用「粘贴 Cookie」手动添加")
                 return
             cfg = json.load(open(tmp_file, encoding="utf-8"))
             cookie = cfg.get("cookie", "")

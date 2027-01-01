@@ -41,6 +41,19 @@ def main():
     if os.path.isdir(lib):
         shutil.copytree(lib, os.path.join(DST, "Lib"),
                         ignore=lambda d, names: [n for n in names if n in ("site-packages", "__pycache__")])
+    # ★ 再放一份 GUI 子系统的启动器 aq-helperw.exe。
+    #   aq-helper.exe 是控制台版（给 tools 子进程用），Run 键 / 通知协议 / 计划任务
+    #   必须用 GUI 版，否则每次拉起都多弹一个黑窗。
+    #   这里优先复制 venv 里的 pythonw.exe：它自带 venv 定位，不依赖 PYTHONPATH，
+    #   被注册表直接拉起时也能 import 到 PySide6。
+    gui_src = os.path.join(ROOT, ".venv_qt", "Scripts", "pythonw.exe")
+    if not os.path.isfile(gui_src):
+        gui_src = os.path.join(BASE, "pythonw.exe")
+    if os.path.isfile(gui_src):
+        shutil.copy2(gui_src, os.path.join(DST, "aq-helperw.exe"))
+        print("GUI 启动器已生成：%s" % os.path.join(DST, "aq-helperw.exe"))
+    else:
+        print("[WARN] 找不到 pythonw.exe，开机跑/点通知仍可能弹黑窗")
     print("运行时已生成：%s" % os.path.join(DST, "aq-helper.exe"))
     return 0
 

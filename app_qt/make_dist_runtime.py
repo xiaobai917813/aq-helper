@@ -47,10 +47,15 @@ def main():
     os.makedirs(DST)
 
     # 解释器 + 必需 DLL
-    for f in ("python.exe", "python3.dll", "vcruntime140.dll", "vcruntime140_1.dll"):
+    # ★ 同时带一份 GUI 子系统的启动器 aq-helperw.exe：
+    #   aq-helper.exe 是控制台版（给 tools 子进程用，stdout 要能捕获），
+    #   而 Run 键 / 通知协议 / 计划任务必须用 GUI 版，否则会多弹一个黑窗。
+    for f in ("python.exe", "pythonw.exe", "python3.dll",
+              "vcruntime140.dll", "vcruntime140_1.dll"):
         src = os.path.join(base, f)
         if os.path.isfile(src):
-            name = "aq-helper.exe" if f == "python.exe" else f
+            name = {"python.exe": "aq-helper.exe",
+                    "pythonw.exe": "aq-helperw.exe"}.get(f, f)
             shutil.copy2(src, os.path.join(DST, name))
     for f in sorted(os.listdir(base)):
         if f.startswith("python3") and f.endswith(".dll") and f != "python3.dll":
