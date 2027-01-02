@@ -6,7 +6,7 @@ Unicode true
 !include "FileFunc.nsh"
 
 !define APP_NAME "暗区突围无限小助手"
-!define APP_VERSION "1.1.5"
+!define APP_VERSION "1.1.6"
 !define APP_AUTHOR "爱玩游戏的鱼干"
 !define APP_UID "3494374512004011"
 !define APP_EXE "aq-helper.exe"

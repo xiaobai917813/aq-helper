@@ -5,6 +5,7 @@ import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -557,7 +558,13 @@ def fix_item_name(name, iid=None):
     return name
 
 
-def shop_key_items(trades):
+def shop_key_items(trades, only_available=False):
+    """从商店 trades 里挑出钥匙。
+
+    only_available=True：只留「还没兑换完」的（remain>0）。remain 缺失时无法判断，
+    按还能兑换处理，宁可多提醒一次也不漏。给钥匙提醒用；商店窗横幅仍用默认 False，
+    照常列出今天刷出过的全部钥匙（含已兑完的）。
+    """
     out = []
     for t in (trades or []):
         if not isinstance(t, dict):
@@ -569,9 +576,11 @@ def shop_key_items(trades):
         if "钥匙" not in nm:
             continue
         remain, limit = t.get("remain"), t.get("limit")
+        sold = remain is not None and remain <= 0
+        if only_available and sold:
+            continue
         out.append({"id": t.get("sell_id"), "name": nm, "num": t.get("sell_num"),
-                    "remain": remain, "limit": limit,
-                    "sold": remain is not None and remain == 0})
+                    "remain": remain, "limit": limit, "sold": sold})
     return out
 
 
@@ -581,17 +590,61 @@ def shop_key_sig(items):
     return "|".join(sorted(parts))
 
 
-def shop_key_already_notified(openid, sig):
+def _shop_key_today_rec(openid):
     try:
         data = json.load(open(_shop_key_state_path(), encoding="utf-8"))
         rec = (data or {}).get(str(openid or "default")) or {}
-        return rec.get("sig") == sig and rec.get("date") == time.strftime("%Y-%m-%d")
+        if not isinstance(rec, dict) or rec.get("date") != time.strftime("%Y-%m-%d"):
+            return {}
+        return rec
     except Exception:
-        return False
+        return {}
 
 
-def shop_key_mark_notified(openid, sig):
+def shop_key_notified_ids(openid):
+    """今天已经提醒过的钥匙 id 集合。
+
+    ★ 改成按「钥匙 id」去重，不再用整批签名：以前签名里带 remain，用户兑换一次
+      remain 就变、签名跟着变，同一把钥匙会被当成新钥匙反复提醒，兑换完的也照样
+      再报一次。现在每把钥匙当天只提醒一次，兑完的根本不进名单。
+    兼容旧记录（只有 sig 没有 ids）：从 sig 的 "id:num:remain:limit" 里取 id。
+    """
+    rec = _shop_key_today_rec(openid)
+    ids = rec.get("ids")
+    if isinstance(ids, (list, tuple)):
+        return {str(i) for i in ids}
+    out = set()
+    for part in str(rec.get("sig") or "").split("|"):
+        head = part.split(":")[0].strip()
+        if head:
+            out.add(head)
+    return out
+
+
+def shop_key_already_notified(openid, sig):
+    """兼容旧调用：sig 里的钥匙今天是否全都提醒过了。"""
+    done = shop_key_notified_ids(openid)
+    want = {p.split(":")[0].strip() for p in str(sig or "").split("|") if p.strip()}
+    return bool(want) and want.issubset(done)
+
+
+def shop_key_mark_notified(openid, keys):
+    """标记「今天已提醒」。keys 为钥匙 dict 列表，也兼容旧的 sig 字符串。
+
+    ★ 只在提醒真正发出后才调用（弹窗弹出那一刻，或关掉弹窗提示时写完日志/状态行）。
+      以前在查到钥匙时就写，弹窗被别的模态窗挡住、排队超时被丢掉，状态却已标记，
+      今天就再也不提醒了——用户「明明刷到钥匙却没提示」就是这么来的。
+    """
     try:
+        if isinstance(keys, str):
+            ids = {p.split(":")[0].strip() for p in keys.split("|") if p.strip()}
+            sig = keys
+        else:
+            items = [k for k in (keys or []) if isinstance(k, dict)]
+            ids = {str(k.get("id") or k.get("name") or "") for k in items}
+            ids.discard("")
+            sig = shop_key_sig(items)
+        merged = shop_key_notified_ids(openid) | ids
         p = _shop_key_state_path()
         d = {}
         if os.path.exists(p):
@@ -601,7 +654,8 @@ def shop_key_mark_notified(openid, sig):
                 d = {}
         if not isinstance(d, dict):
             d = {}
-        d[str(openid or "default")] = {"sig": sig, "date": time.strftime("%Y-%m-%d"),
+        d[str(openid or "default")] = {"sig": sig, "ids": sorted(merged),
+                                       "date": time.strftime("%Y-%m-%d"),
                                        "at": time.strftime("%Y-%m-%d %H:%M:%S")}
         os.makedirs(os.path.dirname(p), exist_ok=True)
         write_json_atomic(p, d, indent=None)
@@ -609,14 +663,16 @@ def shop_key_mark_notified(openid, sig):
         pass
 
 
-def check_shop_keys(path=None, mark=True, timeout=90):
+def check_shop_keys(path=None, mark=True, timeout=90, only_available=True):
     """查商店里有没有刷出钥匙（后台线程调用）→ 返回 keys 列表或 None（所有账号都查不到数据）。
 
     ★ 修复：以前只取第一个有数据的账号就 break，第二/第三个账号刷出钥匙永远检测不到
-      （用户反馈从没见过钥匙提示就是这个原因）。
-      现在逐个账号查询并各自按 openid+签名去重：同一账号同一批钥匙当天只提醒一次，
-      不同账号刷出钥匙各自提醒；返回的每项带 account（账号显示名）。
-    ★ mark=False：只「看一眼」不消耗当天提醒状态（给 --bootrun 的完成通知用），
+      （用户反馈从没见过钥匙提示就是这个原因）。现在逐个账号查询，返回的每项带
+      account（账号显示名）和 oid（供界面提醒后回写状态）。
+    ★ only_available=True（默认）：只报「还没兑换完」的钥匙，remain==0 的已兑完不再提醒。
+    ★ mark=True：只按「今天已提醒过的钥匙 id」过滤，**不在这里写状态**。
+      写状态挪到界面真正弹出提醒之后（main._ui_keys），避免弹窗被丢弃却已标记。
+    ★ mark=False：只「看一眼」，既不过滤也不写状态（给 --bootrun 的完成通知用），
       这样通知里报过钥匙后，主界面的钥匙弹窗仍能正常弹。
     """
     files = [path] if path else account_files()
@@ -627,25 +683,24 @@ def check_shop_keys(path=None, mark=True, timeout=90):
         if not isinstance(data, dict):
             continue
         any_ok = True
-        keys = shop_key_items(data.get("trades") or [])
+        keys = shop_key_items(data.get("trades") or [], only_available=only_available)
         if not keys:
             continue
         oid = cfg_openid(f)
-        sig = shop_key_sig(keys)
         if mark:
             try:
-                if shop_key_already_notified(oid, sig):
-                    continue
+                done = shop_key_notified_ids(oid)
+                keys = [k for k in keys
+                        if str(k.get("id") or k.get("name") or "") not in done]
             except Exception:
                 pass
-            try:
-                shop_key_mark_notified(oid, sig)
-            except Exception:
-                pass
+            if not keys:
+                continue
         label = account_label(f)
         for k in keys:
             kk = dict(k)
             kk["account"] = label
+            kk["oid"] = oid
             out.append(kk)
     if not any_ok:
         return None
@@ -1072,6 +1127,54 @@ def ver_tuple(s):
     while len(t) > 1 and t[-1] == 0:
         t = t[:-1]
     return t
+
+
+# ------------------------------------------------------------------ 网络就绪
+# ★ 开机跑最常见的失败原因是「开机那一刻还没连上网」：Run 键在登录时就触发，
+#   WiFi / 拨号往往还要几秒到几十秒才通。以前不管有没有网直接跑，业务请求全失败，
+#   白跑一趟还弹一条「开机跑有异常」。这里提供探测 + 等待，供开机跑开跑前把关。
+NET_PROBE_HOST = "comm.ams.game.qq.com"   # 业务真正要连的域名，不是随便找个网站
+NET_PROBE_PORT = 443
+
+
+def net_ready(timeout=3.0):
+    """能不能连上业务服务器。只建 TCP 连接、不发业务请求，不消耗任何次数。
+
+    ★ 不用「网卡是否连接」判断：连上路由器但没有外网（欠费 / 认证门户）时网卡是通的，
+      那样判断会误判成有网，照样白跑。直接连业务域名才作数。
+    """
+    try:
+        with socket.create_connection((NET_PROBE_HOST, NET_PROBE_PORT), timeout=timeout):
+            return True
+    except Exception:
+        return False
+
+
+def wait_for_network(interval=5.0, on_tick=None, should_stop=None):
+    """一直等到能连上业务服务器为止（按用户要求不设上限）。
+
+    on_tick(已等秒数, 已探次数) 每轮没探通时调用，供调用方写日志；
+    should_stop() 返回 True 时提前退出并返回 False（留给关窗 / 取消用）。
+    返回 True 表示网络已就绪，可以开跑。
+    """
+    t0 = time.time()
+    n = 0
+    while True:
+        if should_stop is not None:
+            try:
+                if should_stop():
+                    return False
+            except Exception:
+                pass
+        n += 1
+        if net_ready():
+            return True
+        try:
+            if on_tick is not None:
+                on_tick(int(time.time() - t0), n)
+        except Exception:
+            pass
+        time.sleep(max(1.0, float(interval)))
 
 
 # 出厂默认更新地址。★ 不能只靠 settings.json：新装用户没有这个文件，

@@ -408,14 +408,20 @@ _kt = _bootrun_notify_text(_full, 0, "boot", _keys)
 _st = _bootrun_notify_text(_full, 0, "sched", None)
 _bt = _bootrun_notify_text(_bad, 1, "sched", None)
 check("开机跑 / 后台跑通知标题与正文明确区分",
-      "开机跑完成" in _kt[0] and _kt[1].startswith("开机跑")
+      "开机跑完成" in _kt[0] and "开机跑" in _kt[1]
       and "后台跑完成" in _st[0] and _st[1].startswith("后台跑")
       and "开机跑" not in _st[1] and "后台跑" not in _kt[1])
 check("通知里列出刷出的钥匙名字与账号",
-      "🔑 刷出钥匙" in _kt[1] and "书行钥匙" in _kt[1] and "汽车旅馆主客房钥匙" in _kt[1]
-      and "账号A" in _kt[1])
+      "书行钥匙" in _kt[1] and "汽车旅馆主客房钥匙" in _kt[1] and "账号A" in _kt[1])
+check("关键信息优先：钥匙在标题和正文第一句（不被模式/原因挤出首行）",
+      _kt[0].endswith("🔑 刷出 2 件钥匙") and _kt[1].startswith("🔑 账号A：书行钥匙 ×1")
+      and "开机跑 · 全套" in _kt[1])
+check("通知账号用短名（去掉括号里的长账号）",
+      _bootrun_key_text([{"name": "书行钥匙", "num": 1, "account": "91（账号_0B108A3D）"}], compact=True)
+      == "91：书行钥匙 ×1"
+      and _bootrun_key_text([{"name": "书行钥匙", "num": 1, "account": "91（账号_0B108A3D）"}]).startswith("91（账号_0B108A3D）"))
 check("通知异常/无 JSON / Cookie 失效文案不退化成后台自动跑",
-      "后台跑有异常" in _bt[0] and "Cookie 失效" in _bt[1]
+      "后台跑有异常" in _bt[0] and _bt[1].startswith("⚠ Cookie 失效：")
       and "后台跑" in _bootrun_notify_text("no json", 1, "sched")[0]
       and "后台自动跑" not in (_kt[0] + _st[0] + _bt[0]))
 check("钥匙短文案按账号分组且限量", "账号A" in _bootrun_key_text(_keys) and " ｜ " in _bootrun_key_text(_keys))

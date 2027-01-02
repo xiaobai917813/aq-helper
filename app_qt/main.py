@@ -1439,11 +1439,13 @@ class MainWindow(QWidget):
           会互相盖住、错位重影。所有「后台事件触发的弹窗」统一走这里排队。
         ★ 只等模态弹窗、不等 busy：后台跑任务时手动查更新/钥匙提示照样立刻弹
           （任务完成提示自己会等这个弹窗关掉再弹，不会嵌套）。
+        ★ 不再设重试上限：以前最多等 1200×250ms=5 分钟就静默放弃，商店窗开久一点
+          钥匙提醒就被丢掉了（而"今天已提醒"已经写死，当天再也不弹）。现在一直等到
+          能弹为止；窗口被销毁时调用抛异常，链条自然终止。
         """
         try:
             if QApplication.activeModalWidget() is not None:
-                if tries < 1200:
-                    QTimer.singleShot(250, lambda: self._run_when_idle(fn, tries + 1))
+                QTimer.singleShot(250, lambda: self._run_when_idle(fn, tries + 1))
                 return
             fn()
         except Exception:
@@ -1479,11 +1481,29 @@ class MainWindow(QWidget):
         flat = " ｜ ".join(parts)
         self.append_log("🔑 商店刷出钥匙 %d 件：%s" % (len(keys), flat))
         self._ui_status("🔑 商店刷出钥匙 %d 件：%s" % (len(keys), flat))
+
+        def _mark():
+            """提醒真正发出后才记「今天已提醒」，按账号各自记。"""
+            by_oid = {}
+            for k in keys:
+                by_oid.setdefault(k.get("oid") or "", []).append(k)
+            for oid, ks in by_oid.items():
+                try:
+                    core.shop_key_mark_notified(oid, ks)
+                except Exception:
+                    pass
+
         if not core.tip_key_popup_enabled():
-            return      # 提示 2 关闭：只写日志/状态行，不弹窗不响铃
+            _mark()     # 提示 2 关闭：日志/状态行就是提醒本体，写完即标记
+            return      # 不弹窗不响铃
         QApplication.beep()
         text = "今日商店刷出了 %d 件钥匙：\n\n%s\n\n💡 去「商店商品」窗口可以看对应商品。" % (len(keys), names)
-        self._run_when_idle(lambda: GlassMessage(self, "🔑 商店刷出钥匙", text).exec())
+
+        def _show():
+            _mark()     # ★ 弹窗真要弹了才标记；排队等着的时候不标记，被挡住也不会漏
+            GlassMessage(self, "🔑 商店刷出钥匙", text).exec()
+
+        self._run_when_idle(_show)
 
     # ------------------------------------------------------------ 界面构建
     def _build_ui(self):
@@ -3599,9 +3619,11 @@ class SettingsDialog(GlassDialog):
     def _check_update_now(self):
         parent = self._parent_win
         # ★ 走完整保存（含 URL/自动检查），保存成功关窗后再查更新：既不丢其它未保存项，
-        #   也避免设置窗 + 更新结果窗两个玻璃弹窗嵌套叠层
-        self._save()
-        if self.result() == QDialog.Accepted:
+        #   也避免设置窗 + 更新结果窗两个玻璃弹窗嵌套叠层。
+        # ★ 不能判 self.result()：GlassDialog.done() 第一次只放退场动画就返回，
+        #   动画跑完才真正写 result，这里立刻读到的还是 0，导致「点了没反应」。
+        #   改用 _save() 的返回值判断是否保存成功。
+        if self._save():
             QTimer.singleShot(220, lambda: parent.check_update(manual=True))
 
     def _open_health(self):
@@ -3726,17 +3748,24 @@ class SettingsDialog(GlassDialog):
         w = int(self.sp_ios_w.value())
         h = int(self.sp_ios_h.value())
         sec = int(self.sp_ios_sec.value())
-        ok = show_ios_toast(
-            "✅ 后台跑完成",
-            "后台跑 · 轻量（任务·活跃度）· 🔑 刷出钥匙：示例账号：书行钥匙 ×1 · 这是一条测试通知",
-            sec * 1000, w, h)
+        _t = "✅ 后台跑完成"
+        _b = "后台跑 · 轻量（任务·活跃度）· 🔑 刷出钥匙：示例账号：书行钥匙 ×1 · 这是一条测试通知"
+        # ★ 跟真实开机跑一致：屏幕弹 iOS 大通知的同时，静默留一份进系统通知中心。
+        #   以前这里只弹不留，点测试后去通知中心看是空的，会误以为留档功能坏了。
+        archived = False
+        try:
+            archived = core.send_windows_toast(_t, _b, quiet=True)
+        except Exception:
+            archived = False
+        ok = show_ios_toast(_t, _b, sec * 1000, w, h)
+        _tail = "；同一条已静默留进系统通知中心" if archived else "；但通知中心留档失败（PowerShell / 通知服务不可用）"
         if ok:
             self._tip_test_msg(
-                "📱 已弹出 iOS 顶部通知：%d × %d px，停留 %d 秒（点它没有反应，到点自动淡出）" % (w, h, sec))
+                "📱 已弹出 iOS 顶部通知：%d × %d px，停留 %d 秒（点它没有反应，到点自动淡出）%s" % (w, h, sec, _tail))
         elif core.foreground_is_fullscreen():
-            self._tip_test_msg("ℹ 当前前台是全屏程序（游戏/视频），已暂停弹出通知；退出全屏再试")
+            self._tip_test_msg("ℹ 当前前台是全屏程序（游戏/视频），已暂停弹出通知；退出全屏再试" + _tail)
         else:
-            self._tip_test_msg("❌ iOS 通知弹出失败")
+            self._tip_test_msg("❌ iOS 通知弹出失败" + _tail)
 
     def _test_refresh_popup(self):
         text = ("今日商店刷出了 2 件钥匙：\n\n示例账号：工厂文件室钥匙 ×1、员工宿舍钥匙 ×1\n\n"
@@ -3772,10 +3801,11 @@ class SettingsDialog(GlassDialog):
 
     # ---------- 保存 ----------
     def _save(self):
+        """保存设置。返回 True 表示保存成功并已关窗，False 表示被拦下（调用方据此决定后续动作）。"""
         steps = [lbl for lbl, cb in self.step_checks.items() if cb.isChecked()]
         if not steps:
             GlassMessage(self, "⚠ 提示", "「一键全自动」至少要勾一个步骤，否则点了什么都不会跑。").exec()
-            return
+            return False
         interval = core.norm_minutes(self.sp_sched_min.value(), 60)
         start = core.norm_hhmm(self.ed_sched_start.text(), "08:00")
         end = core.norm_hhmm(self.ed_sched_end.text(), "23:00")
@@ -3789,7 +3819,7 @@ class SettingsDialog(GlassDialog):
             _x, err = core.sched_build_xml("custom", start, end, interval, popup)
             if _x is None:
                 GlassMessage(self, "定时自动跑", err).exec()
-                return
+                return False
         core.save_settings({
             "auto_run_on_boot": bool(self.chk_autorun.isChecked()),
             "autostart": bool(self.chk_autostart.isChecked()),
@@ -3843,12 +3873,13 @@ class SettingsDialog(GlassDialog):
         parent.append_log(msg)
         if not ok:
             GlassMessage(self, "定时自动跑", msg + "\n\n其余设置已保存。").exec()
-            return
+            return False
         parent.append_log("✅ 设置已保存（步骤：%s；启动查 Cookie：%s；完成提示：%s）" % (
             " / ".join(steps), "开" if self.chk_cookie.isChecked() else "关",
             "开" if self.chk_notify.isChecked() else "关"))
         parent._ui_status("设置已保存")
         self.accept()
+        return True
 
 
 # ====================================================================== 更新弹窗
@@ -3883,11 +3914,29 @@ class UpdateDialog(GlassDialog):
         cap = QLabel("更新内容")
         cap.setObjectName("sectionLabel")
         cv.addWidget(cap)
+        # ★ 更新说明可能很长（1.1.5 的 notes 有 5385 字 / 159 行）。以前直接塞 QLabel，
+        #   弹窗被撑到 3917px，而屏幕只有 1600px，footer 的「立即更新」被顶到屏幕外，
+        #   实测 widgetAt 命中 None，根本点不到。改成带滚动的区域 + 按屏幕高度封顶。
+        scr_geo = (self.screen() or QApplication.primaryScreen()).availableGeometry()
+        max_body = max(150, min(520, scr_geo.height() - 330))
+        inner_w = max(240, self.maximumWidth() - 44 - 40 - 16)
         body = QLabel(notes)
         body.setWordWrap(True)
         body.setTextInteractionFlags(Qt.TextSelectableByMouse)
         body.setStyleSheet("font-size: 13px; line-height: 150%;")
-        cv.addWidget(body)
+        body.setFixedWidth(inner_w)
+        need_h = body.sizeHint().height() + 8
+        sc = QScrollArea()
+        sc.setWidgetResizable(True)
+        sc.setFrameShape(QFrame.NoFrame)
+        sc.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        sc.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        sc.setStyleSheet("QScrollArea { background: transparent; border: none; }")
+        sc.viewport().setAutoFillBackground(False)
+        sc.setWidget(body)
+        sc.setFixedHeight(max(96, min(need_h, max_body)))
+        self.notes_scroll = sc
+        cv.addWidget(sc)
         if not dl:
             w2 = QLabel("（version.json 里没写下载地址，只能自己去下载）")
             w2.setObjectName("warnLabel")
@@ -6038,13 +6087,19 @@ class DeleteDialog(GlassDialog):
 _BOOTRUN_LABEL = {"boot": "开机跑", "sched": "后台跑"}
 
 
-def _bootrun_key_text(keys):
-    """把 check_shop_keys(mark=False) 的结果压成一句短文案（通知正文里说清有什么钥匙）。"""
+def _bootrun_key_text(keys, compact=False):
+    """把 check_shop_keys(mark=False) 的结果压成一句短文案（通知正文里说清有什么钥匙）。
+
+    compact=True 给系统通知用：账号只留短名（「91」而不是「91（账号_0B108A3D）」）。
+    ★ 系统通知折叠时只露正文第一行，长账号名会把钥匙名挤出可见区。
+    """
     by_acc = {}
     for k in (keys or []):
         if not isinstance(k, dict):
             continue
         acc = str(k.get("account") or "")
+        if compact and "（" in acc:
+            acc = acc.split("（", 1)[0].strip()
         by_acc.setdefault(acc, []).append("%s ×%s" % (k.get("name"), k.get("num")))
     parts = []
     for acc, ns in by_acc.items():
@@ -6061,6 +6116,12 @@ def _bootrun_notify_text(stdout, code, source="sched", keys=None):
     source=boot（开机后自动跑一遍，Run 键）/ sched（定时静默跑或手动 --bootrun），
     两者标题与正文都明确写「开机跑」或「后台跑」，不再笼统称后台自动跑。
     keys：core.check_shop_keys(mark=False) 的结果，有钥匙就在通知里列出钥匙名。
+
+    ★ 关键信息放最前：Windows 通知折叠时只显示正文第一行（约 15 个汉字）。
+      以前正文是「开机跑 · 轻量（任务·活跃度） · 今天 13:42:45 已完成完整流程… · 🔑 刷出钥匙：…」，
+      第一行被模式/原因占满，钥匙被挤到截断线以外根本看不到。
+      现在：标题带「🔑 刷出 N 件钥匙」，正文第一句就是钥匙名（账号用短名），
+      模式/原因等次要信息排到后面。
     """
     label = _BOOTRUN_LABEL.get(source, "后台跑")
     info = None
@@ -6074,29 +6135,35 @@ def _bootrun_notify_text(stdout, code, source="sched", keys=None):
             if isinstance(j, dict):
                 info = j
             break
+    ktxt = _bootrun_key_text(keys, compact=True)
     if not isinstance(info, dict):
         if code == 0:
             title, body = "✅ %s完成" % label, "详情见 logs\\aq-bootrun.log"
         else:
             title, body = "⚠ %s失败" % label, "退出码 %s，详情见 logs\\aq-bootrun.log" % code
-    else:
-        mode = info.get("mode")
-        mtxt = "全套（签到·商店·任务·活跃度）" if mode == "full" else "轻量（任务·活跃度）"
-        ok = bool(info.get("ok"))
-        reason = str(info.get("reason") or "").strip()
-        title = "✅ %s完成" % label if ok else "⚠ %s有异常" % label
-        body = "%s · %s" % (label, mtxt)
-        if reason:
-            body += " · " + reason
-        elif not ok:
-            body += " · 有步骤失败，详情见日志"
-        bad = info.get("cookie_invalid") or []
-        if bad:
-            body += " · Cookie 失效：" + "、".join(str(x) for x in bad[:3])
-    ktxt = _bootrun_key_text(keys)
+        if ktxt:
+            title += " · 🔑 刷出 %d 件钥匙" % len(keys or [])
+            body = "🔑 %s · %s" % (ktxt, body)
+        return title, body[:400]
+    mode = info.get("mode")
+    mtxt = "全套（签到·商店·任务·活跃度）" if mode == "full" else "轻量（任务·活跃度）"
+    ok = bool(info.get("ok"))
+    reason = str(info.get("reason") or "").strip()
+    title = "✅ %s完成" % label if ok else "⚠ %s有异常" % label
+    parts = []
     if ktxt:
-        body += " · 🔑 刷出钥匙：" + ktxt
-    return title, body[:400]
+        title += " · 🔑 刷出 %d 件钥匙" % len(keys or [])
+        parts.append("🔑 " + ktxt)
+    bad = info.get("cookie_invalid") or []
+    if bad:
+        parts.append("⚠ Cookie 失效：" + "、".join(str(x) for x in bad[:3]))
+    tail = "%s · %s" % (label, mtxt)
+    if reason:
+        tail += " · " + reason
+    elif not ok:
+        tail += " · 有步骤失败，详情见日志"
+    parts.append(tail)
+    return title, " · ".join(parts)[:400]
 
 
 def _bootrun_notify_source(argv):
@@ -6141,6 +6208,24 @@ def _run_bootrun_cli(argv=None):
     if not os.path.exists(tool):
         _wlog("[%s] qt-bootrun: 找不到 aq_boot_auto.py\n" % time.strftime("%Y-%m-%d %H:%M:%S"))
     else:
+        # ★ 开跑前先等网络就绪：开机那一刻常常还没连上网，直接跑业务请求全失败，
+        #   等于白跑一趟还弹「开机跑有异常」。按用户要求不设上限，一直等到有网再跑。
+        #   等待期间不调用 aq_boot_auto.py，所以 run_history 不会被写上 full_at，
+        #   万一中途被系统终止，下次触发照样跑全套，不会误判成「今天已跑过」。
+        if not core.net_ready():
+            _wlog("[%s] qt-bootrun: 还没连上网，开始等网络就绪（每 5 秒探一次 %s，不设上限）\n" % (
+                time.strftime("%Y-%m-%d %H:%M:%S"), core.NET_PROBE_HOST))
+            _mark = {"m": 0}
+
+            def _tick(sec, n):
+                # 每分钟记一条，既能看出还在等，又不把日志刷屏
+                if sec // 60 > _mark["m"]:
+                    _mark["m"] = sec // 60
+                    _wlog("[%s] qt-bootrun: 仍在等网络，已等 %d 秒（探测 %d 次）\n" % (
+                        time.strftime("%Y-%m-%d %H:%M:%S"), sec, n))
+
+            core.wait_for_network(interval=5.0, on_tick=_tick)
+            _wlog("[%s] qt-bootrun: 网络已就绪，开始执行\n" % time.strftime("%Y-%m-%d %H:%M:%S"))
         try:
             r = subprocess.run([core.PY, tool, "--json", "--no-popup"], capture_output=True, text=True,
                                encoding="utf-8", errors="replace", timeout=1800,
@@ -6169,14 +6254,22 @@ def _run_bootrun_cli(argv=None):
                     time.strftime("%Y-%m-%d %H:%M:%S"), _BOOTRUN_LABEL.get(src, src),
                     len(keys), _bootrun_key_text(keys)))
             title, body = _bootrun_notify_text(out, rc, src, keys)
+            # ★ 不论屏幕上用哪种样式，都先静默留一份进 Windows 通知中心。
+            #   以前只有 win 样式留档，选「iOS 顶部大通知」时通知中心是空的，
+            #   跑完想回头查跑成什么样都查不到；前台全屏时 iOS 通知还不弹，
+            #   等于一点痕迹都不留。留档与屏幕样式解耦，两边都不会漏。
+            archived = False
+            try:
+                archived = core.send_windows_toast(title, body, quiet=True)
+            except Exception:
+                archived = False
+            _wlog("[%s] qt-bootrun: 通知中心留档%s\n" % (
+                time.strftime("%Y-%m-%d %H:%M:%S"),
+                "成功" if archived else "失败（PowerShell / 通知服务不可用）"))
             if style == "ios":
                 _show_ios_toast_blocking(title, body)
             else:
-                # 系统通知只静默留档（SuppressPopup，不弹不可点）；屏幕上用自绘右下角通知展示完整内容
-                try:
-                    core.send_windows_toast(title, body, quiet=True)
-                except Exception:
-                    pass
+                # 屏幕上用自绘右下角通知展示完整内容（系统那条已静默留档，不弹不可点）
                 _show_win_toast_blocking(title, body)
     except Exception:
         pass
